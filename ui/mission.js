@@ -34,6 +34,15 @@ function esc(s) {
 }
 function nowSecs() { return Math.floor(Date.now() / 1000); }
 
+// Seconds the active mission has been running. Prefer the absolute `since`
+// timestamp so we can recompute it every second client-side; fall back to the
+// snapshot's precomputed elapsed if `since` is absent.
+function activeElapsed(active) {
+  if (!active) return null;
+  if (typeof active.since === "number") return nowSecs() - active.since;
+  return active.elapsed;
+}
+
 function render(snap) {
   lastSnap = snap || lastSnap;
 
@@ -42,7 +51,7 @@ function render(snap) {
     activeEl.hidden = false;
     activeEl.innerHTML =
       `<span class="label">${esc(lastSnap.active.label)}</span>` +
-      `<span class="elapsed">${fmtDuration(lastSnap.active.elapsed)}</span>`;
+      `<span class="elapsed">${fmtDuration(activeElapsed(lastSnap.active))}</span>`;
   } else {
     activeEl.hidden = true;
     activeEl.textContent = "";
@@ -92,6 +101,11 @@ setInterval(() => {
     const rem = readyAt - t;
     const span = li.querySelector(".countdown");
     if (span) span.textContent = rem <= 0 ? "ready" : fmtClock(rem);
+  }
+  // Tick the active-mission elapsed counter, too.
+  if (lastSnap.active) {
+    const span = activeEl.querySelector(".elapsed");
+    if (span) span.textContent = fmtDuration(activeElapsed(lastSnap.active));
   }
 }, 1000);
 

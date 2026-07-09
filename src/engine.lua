@@ -179,7 +179,11 @@ function M.make(deps)
       end
     end
     if active_key then
-      snap.active = { key = active_key, label = defs[active_key].label, elapsed = t - active_since }
+      -- `elapsed` is fresh for command rendering; `since` (absolute unix time)
+      -- lets the panel tick the elapsed counter client-side, once per second,
+      -- without a Lua push per tick — the same trick cooling rows use.
+      snap.active = { key = active_key, label = defs[active_key].label,
+                      elapsed = t - active_since, since = active_since }
     end
 
     for key, def in pairs(defs) do

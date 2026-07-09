@@ -151,6 +151,16 @@ test("ready ties with equal XP fall back to deterministic key order", function()
   assert(ai and bi and ai < bi, "equal-rate, equal-XP ties order by key (aaa before bbb)")
 end)
 
+test("snapshot active band carries absolute 'since' plus elapsed", function()
+  local h = make_engine()
+  h.engine.start("market_gofer")   -- active_since = now() = 1000
+  h.now = 1075                       -- 75s later
+  local snap = h.engine.snapshot({ travel_estimate = 0, show_never_done = false })
+  assert(snap.active, "active mission present")
+  eq(snap.active.since, 1000, "absolute start timestamp for client-side ticking")
+  eq(snap.active.elapsed, 75, "elapsed computed at snapshot time")
+end)
+
 test("mission_info returns effective XP and rate for a key, nil for unknown", function()
   local h = make_engine()  -- registers market_gofer (seed 6400), never completed
   local info = h.engine.mission_info("market_gofer", 0)
