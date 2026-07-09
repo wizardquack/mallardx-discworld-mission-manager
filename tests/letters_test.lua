@@ -39,6 +39,8 @@ test("definitions cover DLA–DLI with seeds and variable difficult letter", fun
   eq(by_key["letter_a"].apply_cmd, "offer to deliver DLA")
   eq(by_key["letter_i"].variable_xp, true, "difficult letter is variable")
   eq(by_key["letter_a"].family, "letters")
+  eq(by_key["letter_d"].seed_xp, 47823)
+  eq(by_key["letter_i"].seed_xp, 40000)
 end)
 
 test("offer then hand-over starts the latched letter", function()
@@ -46,7 +48,7 @@ test("offer then hand-over starts the latched letter", function()
   find(h.sends, "offer to deliver")({ [1] = "c" })
   find(h.triggers, "grabs a")({})
   eq(h.calls[1][1], "start")
-  eq(h.calls[1][2] and true, true)
+  eq(h.calls[1][2], "letter_c")
 end)
 
 test("award line completes the active letter with observed xp", function()
