@@ -83,18 +83,20 @@ test("reset all requires two-stage confirm", function()
   eq(h.cleared[1], "ALL")
 end)
 
-test("bare /missions, /missions help, and /mm all show help; /mm forwards args", function()
+test("registers /missions with a native /mm alias; bare and help show help", function()
   local h = { notes = {} }
-  local handlers = {}
+  local handlers, metas = {}, {}
   commands.install({
-    command = function(name, fn) handlers[name] = fn end,
+    command = function(name, fn, meta) handlers[name] = fn; metas[name] = meta end,
     note = function(t) h.notes[#h.notes+1] = t end,
     snapshot = function() return SNAP end,
     clear_cooldowns = function() end,
     now = function() return 0 end, confirm_window = 10,
   })
   assert(handlers["missions"], "/missions registered")
-  assert(handlers["mm"], "/mm alias registered")
+  -- /mm is a native alias declared via the meta field, NOT a second command.
+  eq(metas["missions"].aliases, "mm", "declares /mm via the aliases meta field")
+  assert(handlers["mm"] == nil, "alias is not registered as a separate command")
 
   handlers["missions"](cmd(""))            -- bare -> help
   assert(contains(h.notes, "/missions list"), "bare command shows help")
@@ -102,14 +104,6 @@ test("bare /missions, /missions help, and /mm all show help; /mm forwards args",
   h.notes = {}
   handlers["missions"](cmd("help"))        -- explicit help
   assert(contains(h.notes, "/missions list"), "help subcommand shows help")
-
-  h.notes = {}
-  handlers["mm"](cmd("help"))              -- alias shows the same help
-  assert(contains(h.notes, "/missions list"), "/mm shows the same help")
-
-  h.notes = {}
-  handlers["mm"](cmd("list"))              -- alias forwards args to the shared handler
-  assert(contains(h.notes, "Ready:"), "/mm list produces the list")
 
   -- A LuaMatch with no args field at all must also be tolerated.
   handlers["missions"]({})

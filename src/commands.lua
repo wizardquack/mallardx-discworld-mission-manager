@@ -94,12 +94,12 @@ function M.install(api)
     end
   end
 
+  -- `/mm` is a native alias of `/missions` (Mallard registers it against the
+  -- same command via the meta `aliases` field — a string or array of strings).
   api.command("missions", handle,
     { description = "Discworld mission cooldowns, XP, and rates. Run /missions for help.",
-      usage = "missions [list|status|reset [key]|help]" })
-  api.command("mm", handle,
-    { description = "Alias for /missions.",
-      usage = "mm [list|status|reset [key]|help]" })
+      usage = "missions [list|status|reset [key]|help]",
+      aliases = "mm" })
 end
 
 return M
