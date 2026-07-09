@@ -59,14 +59,16 @@ end
 function M.enrich_board_row(code, name, info)
   local spans = {
     { text = code .. ") " },
-    { text = name, send = "apply for " .. code:lower(), fg = "cyan" },
+    -- No fg: let the host apply its default clickable styling, so these links
+    -- match every other clickable in the client.
+    { text = name, send = "apply for " .. code:lower() },
   }
   if info then
     local pad = NAME_COL - disp_len(name)
     if pad < 1 then pad = 1 end
     local annotation = string.rep(" ", pad)
       .. "(" .. fmt_xp(info.xp) .. " xp, " .. format.thousands(info.rate or 0) .. " xp/hr)"
-    spans[#spans + 1] = { text = annotation, fg = "#888888" }
+    spans[#spans + 1] = { text = annotation }
   end
   return spans
 end
