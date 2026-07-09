@@ -129,12 +129,26 @@ test("state persists across a fresh engine for the same character", function()
   eq(#snap.cooling, 1, "cooldown restored from storage")
 end)
 
-test("ready rows with equal rate sort deterministically by key", function()
-  local h = make_engine()
+test("ready ties break by effective XP (highest value first)", function()
+  local h = make_engine()  -- registers market_gofer (6400) and sausages (unknown XP)
+  h.engine.register({ key="market_low",  family="market", label="Low",  seed_xp=1600,   cooldown=3600, cooldown_from="complete", variable_xp=false })
+  h.engine.register({ key="market_high", family="market", label="High", seed_xp=188000, cooldown=3600, cooldown_from="complete", variable_xp=false })
   local snap = h.engine.snapshot({ travel_estimate = 0, show_never_done = true })
-  eq(#snap.ready, 2, "both never-done missions shown")
-  eq(snap.ready[1].key, "market_gofer", "lexicographically first key sorts first on rate tie")
-  eq(snap.ready[2].key, "sausages")
+  -- nothing completed → every rate is 0 → the tie breaks by effective XP.
+  eq(snap.ready[1].key, "market_high", "highest-XP mission leads on a rate tie")
+  eq(snap.ready[#snap.ready].key, "sausages", "unknown-XP mission sorts last")
+end)
+
+test("ready ties with equal XP fall back to deterministic key order", function()
+  local h = make_engine()
+  h.engine.register({ key="market_bbb", family="market", label="Bbb", seed_xp=5000, cooldown=3600, cooldown_from="complete", variable_xp=false })
+  h.engine.register({ key="market_aaa", family="market", label="Aaa", seed_xp=5000, cooldown=3600, cooldown_from="complete", variable_xp=false })
+  local snap = h.engine.snapshot({ travel_estimate = 0, show_never_done = true })
+  local ai, bi
+  for i, r in ipairs(snap.ready) do
+    if r.key == "market_aaa" then ai = i elseif r.key == "market_bbb" then bi = i end
+  end
+  assert(ai and bi and ai < bi, "equal-rate, equal-XP ties order by key (aaa before bbb)")
 end)
 
 print(string.format("\n%d passed", passed))

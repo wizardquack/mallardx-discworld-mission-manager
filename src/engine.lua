@@ -203,6 +203,11 @@ function M.make(deps)
     table.sort(snap.ready, function(a, b)
       local ra, rb = a.rate or 0, b.rate or 0
       if ra ~= rb then return ra > rb end
+      -- On a rate tie (e.g. nothing completed yet, so every rate is 0), fall back
+      -- to effective XP so the highest-value missions surface first; then key for
+      -- a stable, deterministic order.
+      local xa, xb = a.xp or 0, b.xp or 0
+      if xa ~= xb then return xa > xb end
       return a.key < b.key
     end)
     table.sort(snap.cooling, function(a, b)

@@ -26,11 +26,12 @@ local SNAP = {
   cooling = { { key="letter_a", label="DLA — Close by; smudged address", xp=12800, rate=9000, ready_at=5000, remaining=125 } },
 }
 
-test("summary reports counts and the active mission", function()
+test("summary reports counts, active mission, and per-mission XP", function()
   local lines = commands.render_summary(SNAP)
   assert(contains(lines, "1 ready"), "ready count")
   assert(contains(lines, "1 cooling"), "cooling count")
   assert(contains(lines, "Sam Slager sausages"), "active shown")
+  assert(contains(lines, "6,400"), "summary shows the mission's XP, not just the rate")
 end)
 
 test("list shows ready rate and cooling countdown", function()
@@ -38,6 +39,24 @@ test("list shows ready rate and cooling countdown", function()
   assert(contains(lines, "Gofer"), "ready row")
   assert(contains(lines, "64,000"), "rate formatted")
   assert(contains(lines, "02:05"), "remaining as MM:SS")
+end)
+
+test("list columns align by display width across multi-byte rows", function()
+  -- One numeric-XP row and one unknown-XP row whose label contains an em dash.
+  -- Padding must be by display width (utf8), so both rendered rows are the same
+  -- number of visible columns and the XP / rate columns line up. Byte-based
+  -- padding (the bug) would make the em-dash rows narrower.
+  local snap = {
+    character = "W", active = nil, cooling = {},
+    ready = {
+      { key = "a", label = "Plain label", xp = 6400, rate = 0 },
+      { key = "b", label = "DLI — Difficult customer", xp = nil, rate = 0 },
+    },
+  }
+  local lines = commands.render_list(snap)
+  -- lines[1] = "Ready:", then one line per ready row.
+  eq(utf8.len(lines[2]), utf8.len(lines[3]),
+    "both ready rows render to equal display width, so columns align")
 end)
 
 test("status shows active elapsed or idle", function()

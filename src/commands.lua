@@ -7,6 +7,21 @@ local M = {}
 
 local function xp_str(n) return (type(n) == "number") and format.thousands(n) or "—" end
 
+-- Pad by DISPLAY width (utf8 codepoints), not byte length. Labels and the
+-- unknown-value em dash ("—") are multi-byte, so string.format("%-40s"/"%10s")
+-- — which counts bytes — under-pads those cells and misaligns the columns.
+local function disp_len(s) return utf8.len(s) or #s end
+local function ljust(s, w)
+  s = tostring(s)
+  local pad = w - disp_len(s)
+  return pad > 0 and (s .. string.rep(" ", pad)) or s
+end
+local function rjust(s, w)
+  s = tostring(s)
+  local pad = w - disp_len(s)
+  return pad > 0 and (string.rep(" ", pad) .. s) or s
+end
+
 function M.render_summary(snap)
   local lines = {}
   lines[#lines+1] = string.format("Missions: %d ready · %d cooling%s",
@@ -16,7 +31,7 @@ function M.render_summary(snap)
   end
   for i = 1, math.min(3, #snap.ready) do
     local r = snap.ready[i]
-    lines[#lines+1] = string.format("  ready: %s — %s xp/hr", r.label, xp_str(r.rate))
+    lines[#lines+1] = string.format("  %s — %s xp · %s xp/hr", r.label, xp_str(r.xp), xp_str(r.rate))
   end
   return lines
 end
@@ -25,12 +40,13 @@ function M.render_list(snap)
   local lines = { "Ready:" }
   if #snap.ready == 0 then lines[#lines+1] = "  (none)" end
   for _, r in ipairs(snap.ready) do
-    lines[#lines+1] = string.format("  %-40s %10s xp  %10s xp/hr", r.label, xp_str(r.xp), xp_str(r.rate))
+    lines[#lines+1] = "  " .. ljust(r.label, 40) .. " " .. rjust(xp_str(r.xp), 10)
+      .. " xp  " .. rjust(xp_str(r.rate), 10) .. " xp/hr"
   end
   lines[#lines+1] = "On cooldown:"
   if #snap.cooling == 0 then lines[#lines+1] = "  (none)" end
   for _, c in ipairs(snap.cooling) do
-    lines[#lines+1] = string.format("  %-40s ready in %s", c.label, format.clock(c.remaining))
+    lines[#lines+1] = "  " .. ljust(c.label, 40) .. " ready in " .. format.clock(c.remaining)
   end
   return lines
 end
