@@ -51,8 +51,14 @@ max = 10000000
 label = "Ready-alert XP/hr floor"
 description = "Only alert (note + optional notification) for missions whose XP/hour is at or above this value. 0 alerts for everything."
 
+[settings.panel_show_ready]
+type = "bool"
+default = false
+label = "Show ready missions in panel"
+description = "Show the Ready section (missions available now) in the panel. When off, the panel shows only your active mission and cooldown countdowns. Does not affect the /missions list command, which always shows everything."
+
 [settings.panel_show_never_done]
 type = "bool"
 default = true
-label = "Show never-done missions"
-description = "List missions you have never completed (using their seeded XP values) in the panel's Ready section."
+label = "Show never-done missions in panel"
+description = "When the panel's Ready section is shown, also include missions you have never completed (using their seeded XP values). Does not affect the /missions list command, which always shows everything."

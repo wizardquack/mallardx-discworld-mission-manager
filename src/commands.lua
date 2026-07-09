@@ -22,18 +22,16 @@ local function rjust(s, w)
   return pad > 0 and (string.rep(" ", pad) .. s) or s
 end
 
-function M.render_summary(snap)
-  local lines = {}
-  lines[#lines+1] = string.format("Missions: %d ready · %d cooling%s",
-    #snap.ready, #snap.cooling, snap.active and " · 1 active" or "")
-  if snap.active then
-    lines[#lines+1] = string.format("  Active: %s (%s)", snap.active.label, format.duration(snap.active.elapsed))
-  end
-  for i = 1, math.min(3, #snap.ready) do
-    local r = snap.ready[i]
-    lines[#lines+1] = string.format("  %s — %s xp · %s xp/hr", r.label, xp_str(r.xp), xp_str(r.rate))
-  end
-  return lines
+function M.render_help()
+  return {
+    "Discworld Mission Manager — commands (alias /mm):",
+    "  /missions              Show this help",
+    "  /missions help         Show this help",
+    "  /missions list         Every mission ranked by XP/hour (ready + on cooldown)",
+    "  /missions status       Your active mission and how long it's been running",
+    "  /missions reset <key>  Clear one mission's cooldown (key from the list, e.g. market_gofer)",
+    "  /missions reset        Clear ALL cooldowns (run twice within 10s to confirm)",
+  }
 end
 
 function M.render_list(snap)
@@ -65,12 +63,13 @@ function M.install(api)
 
   local function emit(lines) for _, l in ipairs(lines) do note(l) end end
 
-  api.command("missions", function(m)
-    -- Mallard invokes command callbacks with a LuaMatch object; the argument
-    -- text (already trimmed) is m.args, not a plain string.
+  -- Shared handler so /missions and its /mm alias behave identically. Mallard
+  -- invokes command callbacks with a LuaMatch object; the (already-trimmed)
+  -- argument text is m.args, not a plain string.
+  local function handle(m)
     local arg = ((m and m.args) or ""):gsub("^%s+", ""):gsub("%s+$", "")
-    if arg == "" then
-      emit(M.render_summary(snapshot()))
+    if arg == "" or arg == "help" then
+      emit(M.render_help())
     elseif arg == "list" then
       emit(M.render_list(snapshot()))
     elseif arg == "status" then
@@ -91,9 +90,16 @@ function M.install(api)
       api.clear_cooldowns(key)
       note("Cleared cooldown: " .. key)
     else
-      note("Usage: /missions [list|status|reset [key]]")
+      emit(M.render_help())
     end
-  end, { description = "Show Discworld mission cooldowns, XP, and rates.", usage = "missions [list|status|reset [key]]" })
+  end
+
+  api.command("missions", handle,
+    { description = "Discworld mission cooldowns, XP, and rates. Run /missions for help.",
+      usage = "missions [list|status|reset [key]|help]" })
+  api.command("mm", handle,
+    { description = "Alias for /missions.",
+      usage = "mm [list|status|reset [key]|help]" })
 end
 
 return M

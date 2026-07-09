@@ -18,19 +18,22 @@ points…") is used thereafter.
 
 ## Panel
 
-Dock the **Missions** panel (right side by default). It shows the active mission, a
-**Ready** list ranked by XP/hour, and an **On cooldown** list with live countdowns.
-Click a ready mission to send its `apply for …` / `offer to deliver …` command.
+Dock the **Missions** panel (right side by default). It shows the active mission and an
+**On cooldown** list with live countdowns. The **Ready** list (missions available now,
+ranked by XP/hour) is off by default — turn on *Show ready missions in panel* to enable it;
+click a ready mission there to send its `apply for …` / `offer to deliver …` command.
 Right-click for "Reset all cooldowns".
 
 ## Commands
 
+All commands are also available under the shorter alias `/mm` (e.g. `/mm list`).
+
 | Command | Effect |
 |---------|--------|
-| `/missions` | Summary: counts + top-rate ready missions + active mission |
-| `/missions list` | Full ranked table (ready XP/rate, cooldown countdowns) |
+| `/missions` or `/missions help` | Show command help |
+| `/missions list` | Full ranked table of every mission (ready XP/rate + cooldown countdowns). Always shows everything, regardless of the panel display settings. |
 | `/missions status` | The active mission and how long it's been running |
-| `/missions reset <key>` | Clear one mission's cooldown |
+| `/missions reset <key>` | Clear one mission's cooldown (key from the list, e.g. `market_gofer`) |
 | `/missions reset` | Clear ALL cooldowns (run twice within 10s to confirm) |
 
 ## Settings
@@ -38,7 +41,8 @@ Right-click for "Reset all cooldowns".
 - **Travel time estimate (s)** — added to each mission's measured time in the rate math (default 120).
 - **Desktop notification when ready** — OS notification on expiry (default off; a note always prints).
 - **Ready-alert XP/hr floor** — only alert for missions at/above this rate (default 0).
-- **Show never-done missions** — list seeded missions you've never completed (default on).
+- **Show ready missions in panel** — show the panel's Ready section at all (default **off**). Does not affect `/missions list`.
+- **Show never-done missions in panel** — when the Ready section is shown, also include missions you've never completed, using their seeded XP (default on). Does not affect `/missions list`.
 
 ## Known v1 limitations
 
@@ -65,6 +69,9 @@ for f in tests/*_test.lua; do echo "== $f =="; lua "$f" || exit 1; done
    `/missions status` confirms it.
 4. Complete the job → note prints the XP; Gofer moves to **On cooldown** with a ~60:00
    countdown that ticks down each second; `/missions list` shows the countdown.
-5. `/missions reset market_gofer` → Gofer returns to **Ready** immediately.
-6. Disconnect and reconnect → the remaining cooldown survives (persisted per character).
-7. `/missions reset` twice within 10s → all cooldowns clear.
+5. `/missions reset market_gofer` → Gofer leaves the cooldown list immediately; it also
+   reappears in `/missions list` under Ready.
+6. Turn on *Show ready missions in panel* → the panel's **Ready** section appears; turn it
+   off → the section disappears.
+7. Disconnect and reconnect → the remaining cooldown survives (persisted per character).
+8. `/missions reset` twice within 10s → all cooldowns clear.

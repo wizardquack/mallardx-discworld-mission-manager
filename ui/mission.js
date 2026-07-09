@@ -2,9 +2,10 @@
 // Receives a full snapshot per push and re-renders. Cooldown rows tick locally
 // from ready_at (absolute unix seconds) so Lua needn't post every second.
 
-const activeEl  = document.getElementById("active");
-const readyEl   = document.getElementById("ready");
-const coolingEl = document.getElementById("cooling");
+const activeEl       = document.getElementById("active");
+const readyEl        = document.getElementById("ready");
+const readySectionEl = document.getElementById("ready-section");
+const coolingEl      = document.getElementById("cooling");
 
 let lastSnap = { active: null, ready: [], cooling: [] };
 
@@ -47,7 +48,8 @@ function render(snap) {
     activeEl.textContent = "";
   }
 
-  // Ready
+  // Ready — the whole section is hidden unless the user opts in (show_ready).
+  readySectionEl.hidden = lastSnap.show_ready === false;
   readyEl.innerHTML = "";
   if (!lastSnap.ready || lastSnap.ready.length === 0) {
     readyEl.innerHTML = `<li class="empty">Nothing ready</li>`;

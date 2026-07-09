@@ -26,12 +26,12 @@ local SNAP = {
   cooling = { { key="letter_a", label="DLA — Close by; smudged address", xp=12800, rate=9000, ready_at=5000, remaining=125 } },
 }
 
-test("summary reports counts, active mission, and per-mission XP", function()
-  local lines = commands.render_summary(SNAP)
-  assert(contains(lines, "1 ready"), "ready count")
-  assert(contains(lines, "1 cooling"), "cooling count")
-  assert(contains(lines, "Sam Slager sausages"), "active shown")
-  assert(contains(lines, "6,400"), "summary shows the mission's XP, not just the rate")
+test("render_help documents the subcommands and the /mm alias", function()
+  local lines = commands.render_help()
+  assert(contains(lines, "/missions list"), "documents list")
+  assert(contains(lines, "/missions status"), "documents status")
+  assert(contains(lines, "/missions reset"), "documents reset")
+  assert(contains(lines, "/mm"), "documents the alias")
 end)
 
 test("list shows ready rate and cooling countdown", function()
@@ -83,7 +83,7 @@ test("reset all requires two-stage confirm", function()
   eq(h.cleared[1], "ALL")
 end)
 
-test("bare /missions dispatches the summary without error", function()
+test("bare /missions, /missions help, and /mm all show help; /mm forwards args", function()
   local h = { notes = {} }
   local handlers = {}
   commands.install({
@@ -93,8 +93,24 @@ test("bare /missions dispatches the summary without error", function()
     clear_cooldowns = function() end,
     now = function() return 0 end, confirm_window = 10,
   })
-  handlers["missions"](cmd(""))            -- LuaMatch with empty args (bare command)
-  assert(contains(h.notes, "1 ready"), "summary emitted")
+  assert(handlers["missions"], "/missions registered")
+  assert(handlers["mm"], "/mm alias registered")
+
+  handlers["missions"](cmd(""))            -- bare -> help
+  assert(contains(h.notes, "/missions list"), "bare command shows help")
+
+  h.notes = {}
+  handlers["missions"](cmd("help"))        -- explicit help
+  assert(contains(h.notes, "/missions list"), "help subcommand shows help")
+
+  h.notes = {}
+  handlers["mm"](cmd("help"))              -- alias shows the same help
+  assert(contains(h.notes, "/missions list"), "/mm shows the same help")
+
+  h.notes = {}
+  handlers["mm"](cmd("list"))              -- alias forwards args to the shared handler
+  assert(contains(h.notes, "Ready:"), "/mm list produces the list")
+
   -- A LuaMatch with no args field at all must also be tolerated.
   handlers["missions"]({})
   assert(#h.notes > 0, "no error on argless match object")

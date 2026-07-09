@@ -24,6 +24,7 @@ local cfg = {
   travel_estimate      = tonumber(settings.get("travel_estimate")) or 120,
   notify_on_ready      = settings.get("notify_on_ready") == true,
   notify_min_rate      = tonumber(settings.get("notify_min_rate")) or 0,
+  panel_show_ready     = settings.get("panel_show_ready") == true,
   panel_show_never_done = settings.get("panel_show_never_done") ~= false,
 }
 
@@ -36,8 +37,19 @@ local pusher = panel_push.new(function(s) panel:post("state", s) end)
 local engine
 local current_snapshot
 
+-- Panel snapshot: honours the panel display settings. `show_ready` tells the
+-- iframe whether to render the Ready section at all.
 current_snapshot = function()
-  return engine.snapshot({ travel_estimate = cfg.travel_estimate, show_never_done = cfg.panel_show_never_done })
+  local snap = engine.snapshot({ travel_estimate = cfg.travel_estimate, show_never_done = cfg.panel_show_never_done })
+  snap.show_ready = cfg.panel_show_ready
+  return snap
+end
+
+-- Full snapshot: the complete picture, independent of panel display settings.
+-- Used by the /missions commands (which always show everything) and by the
+-- cooldown-expiry notifier's rate lookup.
+local function full_snapshot()
+  return engine.snapshot({ travel_estimate = cfg.travel_estimate, show_never_done = true })
 end
 
 -- ---------------------------------------------------------------------
@@ -61,7 +73,7 @@ end
 local function notify_ready(key, def, st)
   local rate = 0
   do
-    local snap = current_snapshot()
+    local snap = full_snapshot()
     for _, r in ipairs(snap.ready) do if r.key == key then rate = r.rate or 0 end end
   end
   if rate < cfg.notify_min_rate then return end
@@ -103,7 +115,7 @@ sausages.install({ trigger = trigger, engine = engine })
 commands.install({
   command = function(name, fn, meta) mud.command(name, fn, meta) end,
   note = function(t) mud.note(t) end,
-  snapshot = current_snapshot,
+  snapshot = full_snapshot,
   clear_cooldowns = function(key) engine.clear_cooldowns(key) end,
   now = function() return os.time() end,
   confirm_window = 10,
@@ -139,6 +151,7 @@ settings.on("change", function(key, new, _old)
   if key == "travel_estimate" then cfg.travel_estimate = tonumber(new) or 120
   elseif key == "notify_on_ready" then cfg.notify_on_ready = new == true
   elseif key == "notify_min_rate" then cfg.notify_min_rate = tonumber(new) or 0
+  elseif key == "panel_show_ready" then cfg.panel_show_ready = new == true
   elseif key == "panel_show_never_done" then cfg.panel_show_never_done = new ~= false end
   pusher.force(current_snapshot())
 end)
