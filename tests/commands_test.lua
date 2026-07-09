@@ -1,0 +1,76 @@
+package.path = "./src/?.lua;" .. package.path
+local commands = require("commands")
+
+local passed = 0
+local function test(name, fn)
+  local ok, err = pcall(fn)
+  if ok then passed = passed + 1; print("PASS: " .. name)
+  else print("FAIL: " .. name .. " — " .. tostring(err)); os.exit(1) end
+end
+local function eq(got, want, ctx)
+  assert(got == want, (ctx or "value") .. ": expected " .. tostring(want) .. ", got " .. tostring(got))
+end
+local function contains(lines, needle)
+  for _, l in ipairs(lines) do if tostring(l):find(needle, 1, true) then return true end end
+  return false
+end
+
+local SNAP = {
+  character = "Wizard",
+  active = { key = "sausages", label = "Sam Slager sausages", elapsed = 75 },
+  ready = { { key="market_gofer", label="Gofer", xp=6400, rate=64000, apply_cmd="apply for Gofer" } },
+  cooling = { { key="letter_a", label="DLA — Close by; smudged address", xp=12800, rate=9000, ready_at=5000, remaining=125 } },
+}
+
+test("summary reports counts and the active mission", function()
+  local lines = commands.render_summary(SNAP)
+  assert(contains(lines, "1 ready"), "ready count")
+  assert(contains(lines, "1 cooling"), "cooling count")
+  assert(contains(lines, "Sam Slager sausages"), "active shown")
+end)
+
+test("list shows ready rate and cooling countdown", function()
+  local lines = commands.render_list(SNAP)
+  assert(contains(lines, "Gofer"), "ready row")
+  assert(contains(lines, "64,000"), "rate formatted")
+  assert(contains(lines, "02:05"), "remaining as MM:SS")
+end)
+
+test("status shows active elapsed or idle", function()
+  assert(contains(commands.render_status(SNAP), "Sam Slager sausages"))
+  local idle = { character="Wizard", active=nil, ready={}, cooling={} }
+  assert(contains(commands.render_status(idle), "No active mission"))
+end)
+
+test("reset all requires two-stage confirm", function()
+  local h = { cleared = {}, now = 100, notes = {} }
+  local handlers = {}
+  commands.install({
+    command = function(name, fn) handlers[name] = fn end,
+    note = function(t) h.notes[#h.notes+1] = t end,
+    snapshot = function() return SNAP end,
+    clear_cooldowns = function(key) h.cleared[#h.cleared+1] = key or "ALL" end,
+    now = function() return h.now end,
+    confirm_window = 10,
+  })
+  handlers["missions"]("reset")            -- first call: arm confirm, no clear
+  eq(#h.cleared, 0, "not cleared yet")
+  h.now = 105
+  handlers["missions"]("reset")            -- within window: clears all
+  eq(h.cleared[1], "ALL")
+end)
+
+test("reset <key> clears immediately", function()
+  local h = { cleared = {} }
+  local handlers = {}
+  commands.install({
+    command = function(name, fn) handlers[name] = fn end,
+    note = function() end, snapshot = function() return SNAP end,
+    clear_cooldowns = function(key) h.cleared[#h.cleared+1] = key or "ALL" end,
+    now = function() return 0 end, confirm_window = 10,
+  })
+  handlers["missions"]("reset market_gofer")
+  eq(h.cleared[1], "market_gofer")
+end)
+
+print(string.format("\n%d passed", passed))
