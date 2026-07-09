@@ -60,6 +60,24 @@ test("reset all requires two-stage confirm", function()
   eq(h.cleared[1], "ALL")
 end)
 
+test("reset all confirm expires outside the window", function()
+  local h = { cleared = {}, now = 100, notes = {} }
+  local handlers = {}
+  commands.install({
+    command = function(n, fn) handlers[n] = fn end,
+    note = function(t) h.notes[#h.notes+1] = t end,
+    snapshot = function() return SNAP end,
+    clear_cooldowns = function(k) h.cleared[#h.cleared+1] = k or "ALL" end,
+    now = function() return h.now end,
+    confirm_window = 10,
+  })
+  handlers["missions"]("reset")   -- arm at t=100
+  h.now = 111                     -- past the 10s window
+  handlers["missions"]("reset")   -- must re-arm, NOT clear
+  eq(#h.cleared, 0, "must not clear after the window expired")
+  eq(#h.notes, 2, "two arm messages emitted")
+end)
+
 test("reset <key> clears immediately", function()
   local h = { cleared = {} }
   local handlers = {}
