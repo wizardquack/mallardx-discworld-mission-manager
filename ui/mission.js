@@ -28,6 +28,9 @@ function fmtDuration(secs) {
   const h = Math.floor(m / 60), rm = m % 60;
   return `${h}h ${rm}m`;
 }
+function esc(s) {
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
 function nowSecs() { return Math.floor(Date.now() / 1000); }
 
 function render(snap) {
@@ -37,7 +40,7 @@ function render(snap) {
   if (lastSnap.active) {
     activeEl.hidden = false;
     activeEl.innerHTML =
-      `<span class="label">${lastSnap.active.label}</span>` +
+      `<span class="label">${esc(lastSnap.active.label)}</span>` +
       `<span class="elapsed">${fmtDuration(lastSnap.active.elapsed)}</span>`;
   } else {
     activeEl.hidden = true;
@@ -51,9 +54,9 @@ function render(snap) {
   } else {
     for (const r of lastSnap.ready) {
       const li = document.createElement("li");
-      li.className = "row ready";
+      li.className = r.apply_cmd ? "row ready" : "row";
       li.innerHTML =
-        `<span class="label">${r.label}</span>` +
+        `<span class="label">${esc(r.label)}</span>` +
         `<span class="meta"><span class="rate">${fmtThousands(r.rate)}</span> xp/hr</span>`;
       if (r.apply_cmd) {
         li.addEventListener("click", () => panel.post("apply", { cmd: r.apply_cmd }));
@@ -72,7 +75,7 @@ function render(snap) {
       li.className = "row cooling";
       li.dataset.readyAt = c.ready_at;
       li.innerHTML =
-        `<span class="label">${c.label}</span>` +
+        `<span class="label">${esc(c.label)}</span>` +
         `<span class="meta countdown">${fmtClock(c.remaining)}</span>`;
       coolingEl.appendChild(li);
     }
@@ -87,12 +90,6 @@ setInterval(() => {
     const rem = readyAt - t;
     const span = li.querySelector(".countdown");
     if (span) span.textContent = rem <= 0 ? "ready" : fmtClock(rem);
-  }
-  // Also live-tick the active elapsed.
-  if (lastSnap.active) {
-    const span = activeEl.querySelector(".elapsed");
-    // elapsed came as a snapshot; approximate forward motion isn't tracked without
-    // a base timestamp, so leave as-is — Lua re-pushes on the next state change.
   }
 }, 1000);
 
