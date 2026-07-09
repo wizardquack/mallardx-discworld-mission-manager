@@ -73,4 +73,57 @@ test("timeout and resign cancel the active market mission", function()
   eq(h.calls[2][1], "cancel")
 end)
 
+-- ── Job-board enrichment ────────────────────────────────────────────────
+
+test("enrich_board_row linkifies the name and appends the annotation", function()
+  local spans = market.enrich_board_row("BA", "Advertising Manager", { xp = 24000, rate = 0 })
+  eq(spans[1].text, "BA) ", "code prefix preserved")
+  eq(spans[2].text, "Advertising Manager", "name span")
+  eq(spans[2].send, "apply for ba", "clicking the name sends the lowercased code")
+  assert(spans[3].text:find("(24,000 xp, 0 xp/hr)", 1, true), "annotation shows xp and rate")
+end)
+
+test("board annotations align across rows of different name lengths", function()
+  local function ann_col(spans)
+    local lead = spans[3].text:match("^( *)")
+    return #spans[2].text + #lead   -- ASCII names → # is display width
+  end
+  local short = market.enrich_board_row("BB", "Gofer", { xp = 6400, rate = 0 })
+  local long  = market.enrich_board_row("HB", "Expert Street Maintenance Technician", { xp = 188000, rate = 0 })
+  eq(ann_col(short), ann_col(long), "annotation starts at the same column for every row")
+end)
+
+test("enrich_board_row shows an em dash for unknown XP", function()
+  local spans = market.enrich_board_row("HA", "Some Variable Job", { xp = nil, rate = 0 })
+  assert(spans[3].text:find("(— xp, 0 xp/hr)", 1, true), "unknown xp renders as an em dash")
+end)
+
+test("enrich_board_row still linkifies an unrecognised job (no info)", function()
+  local spans = market.enrich_board_row("ZZ", "Mystery Job", nil)
+  eq(#spans, 2, "no annotation span without info")
+  eq(spans[2].send, "apply for zz", "still clickable")
+end)
+
+test("install registers the board enricher and dispatches through replace/span/info", function()
+  local h = { replaces = {}, spans = {} }
+  local dummy = setmetatable({}, { __concat = function(a) return a end })
+  market.install({
+    trigger = function() end,
+    on_send = function() end,
+    engine = { register = function() end, start = function() end,
+               complete_active = function() end, cancel_active = function() end },
+    replace = function(pat, fn) h.replaces[#h.replaces + 1] = { pat = pat, fn = fn } end,
+    span = function(text, opts) h.spans[#h.spans + 1] = { text = text, opts = opts }; return dummy end,
+    info = function(_key) return { xp = 24000, rate = 0 } end,
+  })
+  eq(#h.replaces, 1, "one board replace registered")
+  assert(h.replaces[1].pat:find("BMH", 1, true), "board pattern targets B/M/H codes")
+  -- Fire the callback with a synthetic board match: "BA) Advertising Manager".
+  h.replaces[1].fn({ [1] = "BA", [2] = "Advertising Manager" })
+  eq(h.spans[1].text, "BA) ", "prefix span emitted")
+  eq(h.spans[2].text, "Advertising Manager", "name span emitted")
+  eq(h.spans[2].opts.send, "apply for ba", "name span is clickable with the lowercased code")
+  assert(h.spans[3].text:find("24,000 xp", 1, true), "annotation span emitted with looked-up xp")
+end)
+
 print(string.format("\n%d passed", passed))

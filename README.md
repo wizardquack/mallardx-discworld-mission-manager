@@ -36,6 +36,20 @@ All commands are also available under the shorter alias `/mm` (e.g. `/mm list`).
 | `/missions reset <key>` | Clear one mission's cooldown (key from the list, e.g. `market_gofer`) |
 | `/missions reset` | Clear ALL cooldowns (run twice within 10s to confirm) |
 
+## Job board enrichment
+
+When you read Mr Werks' employment board, each job row is enriched in place: the job
+name becomes a clickable that sends `apply for <code>` (e.g. clicking **Advertising
+Manager** on the `BA)` row sends `apply for ba`), and a right-aligned
+`(<xp>, <xp/hr>)` annotation is appended, vertically aligned across all rows:
+
+```
+BA) Advertising Manager                   (24,000 xp, 0 xp/hr)
+BB) Gofer                                 (6,400 xp, 0 xp/hr)
+```
+
+XP/hour is 0 until you've completed a job at least once (it needs a measured duration).
+
 ## Settings
 
 - **Travel time estimate (s)** — added to each mission's measured time in the rate math (default 120).

@@ -151,4 +151,12 @@ test("ready ties with equal XP fall back to deterministic key order", function()
   assert(ai and bi and ai < bi, "equal-rate, equal-XP ties order by key (aaa before bbb)")
 end)
 
+test("mission_info returns effective XP and rate for a key, nil for unknown", function()
+  local h = make_engine()  -- registers market_gofer (seed 6400), never completed
+  local info = h.engine.mission_info("market_gofer", 0)
+  eq(info.xp, 6400, "seed XP for a never-completed mission")
+  eq(info.rate, 0, "rate is 0 without a measured completion time")
+  eq(h.engine.mission_info("nonexistent", 0), nil, "nil for an unknown key")
+end)
+
 print(string.format("\n%d passed", passed))

@@ -105,7 +105,12 @@ engine = engine_mod.make({
 local function trigger(pat, cb) mud.trigger(pat, cb) end
 local function on_send(pat, cb) mud.on_send(pat, cb, { name = "mm-obs-" .. tostring(pat):sub(1, 12) }) end
 
-market.install({ trigger = trigger, on_send = on_send, engine = engine })
+market.install({
+  trigger = trigger, on_send = on_send, engine = engine,
+  replace = function(pat, fn) mud.replace(pat, fn) end,
+  span = function(text, opts) return mud.span(text, opts) end,
+  info = function(key) return engine.mission_info(key, cfg.travel_estimate) end,
+})
 letters.install({ trigger = trigger, on_send = on_send, engine = engine })
 sausages.install({ trigger = trigger, engine = engine })
 

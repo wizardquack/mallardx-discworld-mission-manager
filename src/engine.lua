@@ -217,6 +217,15 @@ function M.make(deps)
     return snap
   end
 
+  -- Effective XP + XP/hour for a single registered mission, or nil for an
+  -- unknown key. Used to annotate the job board without walking a full snapshot.
+  local function mission_info(key, travel_estimate)
+    local def = defs[key]
+    if not def then return nil end
+    local st = missions[key] or new_state()
+    return { xp = xp.effective(def, st), rate = xp.rate(def, st, tonumber(travel_estimate) or 0) }
+  end
+
   return {
     register = register,
     set_character = set_character,
@@ -225,6 +234,7 @@ function M.make(deps)
     cancel_active = cancel_active,
     clear_cooldowns = clear_cooldowns,
     snapshot = snapshot,
+    mission_info = mission_info,
   }
 end
 

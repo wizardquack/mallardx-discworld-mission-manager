@@ -3,7 +3,19 @@
 -- Start is latched from the outgoing "apply for <job>" command and confirmed by
 -- the writ line. Completion/timeout/resign act on the family's active mission
 -- (the award line does not name the job).
+--
+-- Also enriches Mr Werks' job board: each "BA) Advertising Manager" row becomes
+-- a clickable that sends "apply for ba" plus a vertically-aligned "(xp, xp/hr)".
+local format = require("format")
+
 local M = {}
+
+-- Pad job names to this display width so the annotations line up. The longest
+-- job name ("Expert Street Maintenance Technician") is 36 columns.
+local NAME_COL = 38
+
+local function fmt_xp(n) return type(n) == "number" and format.thousands(n) or "—" end
+local function disp_len(s) return utf8.len(s) or #s end
 
 -- label, seed xp. Order is display order; keys are derived from the label.
 local JOBS = {
@@ -37,6 +49,26 @@ function M.definitions()
     }
   end
   return defs
+end
+
+-- Pure: given a board code ("BA"), the job name, and its {xp, rate} info (or nil
+-- for a job we don't recognise), return an ordered list of span descriptors —
+-- { text, send?, fg? } — that linkify the name (clicking sends "apply for <code>")
+-- and append a "(<xp> xp, <rate> xp/hr)" annotation padded to a fixed column so
+-- annotations across rows line up vertically.
+function M.enrich_board_row(code, name, info)
+  local spans = {
+    { text = code .. ") " },
+    { text = name, send = "apply for " .. code:lower(), fg = "cyan" },
+  }
+  if info then
+    local pad = NAME_COL - disp_len(name)
+    if pad < 1 then pad = 1 end
+    local annotation = string.rep(" ", pad)
+      .. "(" .. fmt_xp(info.xp) .. " xp, " .. format.thousands(info.rate or 0) .. " xp/hr)"
+    spans[#spans + 1] = { text = annotation, fg = "#888888" }
+  end
+  return spans
 end
 
 local function to_num(s) return tonumber((tostring(s):gsub(",", ""))) end
@@ -75,6 +107,25 @@ function M.install(api)
   api.trigger([[^Mr Werks exclaims to you: Resigning your job!$]], function()
     engine.cancel_active("market")
   end)
+
+  -- Enrich the job board (needs the host's replace/span plus a per-mission
+  -- xp/rate lookup). Guarded so unit tests that only wire trigger/on_send/engine
+  -- are unaffected.
+  if api.replace and api.span and api.info then
+    api.replace([[^([BMH][A-Z])\) (.+)$]], function(m)
+      local code, name = m[1], m[2]
+      local key = key_by_label[name:lower()]
+      local info = key and api.info(key) or nil
+      local out
+      for _, s in ipairs(M.enrich_board_row(code, name, info)) do
+        local opts
+        if s.send or s.fg then opts = { send = s.send, fg = s.fg } end
+        local sp = api.span(s.text, opts)
+        out = out and (out .. sp) or sp
+      end
+      return out
+    end)
+  end
 end
 
 return M
