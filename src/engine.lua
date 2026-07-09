@@ -115,10 +115,11 @@ function M.make(deps)
   local function start(key, data)
     if defs[key] == nil then return end
     local st = state_for(key)
-    st.active_since = now()
+    local t = now()
+    st.active_since = t
     if data ~= nil then st.data = data end
     if defs[key].cooldown_from == "start" then
-      st.resets[#st.resets + 1] = now() + defs[key].cooldown
+      st.resets[#st.resets + 1] = t + defs[key].cooldown
       rearm()
     end
     persist(); on_change()

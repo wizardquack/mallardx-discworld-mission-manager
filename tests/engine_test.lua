@@ -68,6 +68,17 @@ test("double complete within the dedup window is ignored", function()
   eq(#(h.data["mission_state/Wizard"].market_gofer.resets), 1, "one cooldown, dup suppressed")
 end)
 
+test("a second completion after the dedup window records another cooldown", function()
+  local h = make_engine()
+  h.engine.start("market_gofer")
+  h.now = 1240
+  h.engine.complete_active("market", { xp = 6400 })   -- first cooldown at 4840
+  h.now = 1243                                         -- > dedup_window (2s) later
+  h.engine.start("market_gofer")
+  h.engine.complete_active("market", { xp = 6400 })    -- second cooldown, not deduped
+  eq(#(h.data["mission_state/Wizard"].market_gofer.resets), 2, "two cooldowns recorded")
+end)
+
 test("cancel clears active without a cooldown", function()
   local h = make_engine()
   h.engine.start("market_gofer")
