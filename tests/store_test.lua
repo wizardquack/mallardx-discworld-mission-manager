@@ -74,4 +74,11 @@ test("per-character isolation", function()
   eq(store.make(b).load("Witch").k.count, 9)
 end)
 
+test("nil and empty char share the _unknown bucket", function()
+  local b = backend()
+  local s = store.make(b)
+  s.save(nil, { k = { count=3, resets={} } })
+  eq(store.make(b).load("").k.count, 3, "empty-string load reads the nil-saved _unknown bucket")
+end)
+
 print(string.format("\n%d passed", passed))

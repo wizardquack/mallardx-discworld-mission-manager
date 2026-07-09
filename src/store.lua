@@ -2,7 +2,10 @@
 -- Backend is injected ({ get, set }) so tests run without Mallard's storage.
 local M = {}
 
-local function key_for(char) return "mission_state/" .. tostring(char or "_unknown") end
+local function key_for(char)
+  if char == nil or char == "" then char = "_unknown" end
+  return "mission_state/" .. char
+end
 
 -- Coerce one persisted blob into a clean runtime-state table, or nil if unusable.
 local function clean_entry(raw)
