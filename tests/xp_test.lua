@@ -34,6 +34,7 @@ end)
 test("effective halves per pending cooldown", function()
   eq(xp.effective(def(), st({ resets={100} })), 3200)          -- one pending -> /2
   eq(xp.effective(def(), st({ resets={100,200} })), 1600)      -- two pending -> /4
+  eq(xp.effective(def(), st({ count=1, observed_xp=8000, resets={1} })), 4000)  -- observed base halved
 end)
 
 test("effective is nil for variable mission never observed", function()
