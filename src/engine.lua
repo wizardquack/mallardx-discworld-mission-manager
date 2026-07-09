@@ -200,8 +200,15 @@ function M.make(deps)
       end
     end
 
-    table.sort(snap.ready, function(a, b) return (a.rate or 0) > (b.rate or 0) end)
-    table.sort(snap.cooling, function(a, b) return a.remaining < b.remaining end)
+    table.sort(snap.ready, function(a, b)
+      local ra, rb = a.rate or 0, b.rate or 0
+      if ra ~= rb then return ra > rb end
+      return a.key < b.key
+    end)
+    table.sort(snap.cooling, function(a, b)
+      if a.remaining ~= b.remaining then return a.remaining < b.remaining end
+      return a.key < b.key
+    end)
     return snap
   end
 

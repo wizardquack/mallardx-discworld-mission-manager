@@ -129,4 +129,12 @@ test("state persists across a fresh engine for the same character", function()
   eq(#snap.cooling, 1, "cooldown restored from storage")
 end)
 
+test("ready rows with equal rate sort deterministically by key", function()
+  local h = make_engine()
+  local snap = h.engine.snapshot({ travel_estimate = 0, show_never_done = true })
+  eq(#snap.ready, 2, "both never-done missions shown")
+  eq(snap.ready[1].key, "market_gofer", "lexicographically first key sorts first on rate tie")
+  eq(snap.ready[2].key, "sausages")
+end)
+
 print(string.format("\n%d passed", passed))
