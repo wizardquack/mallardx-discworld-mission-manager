@@ -126,4 +126,28 @@ test("install registers the board enricher and dispatches through replace/span/i
   assert(h.spans[3].text:find("24,000 xp", 1, true), "annotation span emitted with looked-up xp")
 end)
 
+test("clicking a board link (apply for <code>) latches and starts the right job", function()
+  local starts, triggers, observers = {}, {}, {}
+  local board_fn
+  local dummy = setmetatable({}, { __concat = function(a) return a end })
+  market.install({
+    trigger = function(pat, cb) triggers[#triggers + 1] = { pat = pat, cb = cb } end,
+    on_send = function(pat, cb) observers[#observers + 1] = { pat = pat, cb = cb } end,
+    engine = { register = function() end, start = function(key) starts[#starts + 1] = key end,
+               complete_active = function() end, cancel_active = function() end },
+    replace = function(_pat, fn) board_fn = fn end,
+    span = function() return dummy end,
+    info = function() return { xp = 16800, rate = 0 } end,
+  })
+  local function find2(list, needle)
+    for _, e in ipairs(list) do if e.pat:find(needle, 1, true) then return e.cb end end
+    error("no handler matching " .. needle)
+  end
+  board_fn({ [1] = "MB", [2] = "Delivery Lackey" })   -- read the board: learn code mb -> job
+  find2(observers, "apply for")({ [1] = "mb" })       -- click the link: sends "apply for mb"
+  find2(triggers, "employment writ")({})              -- writ arrives: start the latched job
+  eq(#starts, 1, "exactly one start")
+  eq(starts[1], "market_delivery_lackey", "started the job latched via its board code")
+end)
+
 print(string.format("\n%d passed", passed))

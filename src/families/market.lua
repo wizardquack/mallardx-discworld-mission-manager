@@ -84,12 +84,16 @@ function M.install(api)
     key_by_label[d.label:lower()] = d.key
   end
 
-  local latched = nil   -- key of the job we last applied for
+  local latched = nil     -- key of the job we last applied for
+  local code_to_key = {}  -- board code (e.g. "mb") -> key, learned from the board
 
-  -- Latch the applied-for job from the outgoing command (case-insensitive).
+  -- Latch the applied-for job from the outgoing command (case-insensitive). The
+  -- token may be a full job name ("delivery lackey") or a board code ("mb") —
+  -- both `apply for delivery lackey` and `apply for mb` are valid Werks commands,
+  -- and the clickable board links send the code form.
   api.on_send([[^apply for (.+)$]], function(m)
-    local name = (m[1] or ""):gsub("%s+$", ""):lower()
-    latched = key_by_label[name] or latched
+    local token = (m[1] or ""):gsub("%s+$", ""):lower()
+    latched = key_by_label[token] or code_to_key[token] or latched
   end)
 
   -- Writ confirmation → start the latched job.
@@ -117,6 +121,9 @@ function M.install(api)
     api.replace([[^([BMH][A-Z])\) (.+)$]], function(m)
       local code, name = m[1], m[2]
       local key = key_by_label[name:lower()]
+      -- Learn this board's code→job mapping so `apply for <code>` (what the
+      -- clickable sends) latches the right job.
+      if key then code_to_key[code:lower()] = key end
       local info = key and api.info(key) or nil
       local out
       for _, s in ipairs(M.enrich_board_row(code, name, info)) do
