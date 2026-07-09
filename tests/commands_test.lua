@@ -14,6 +14,10 @@ local function contains(lines, needle)
   for _, l in ipairs(lines) do if tostring(l):find(needle, 1, true) then return true end end
   return false
 end
+-- Mallard invokes a command callback with a LuaMatch object; the arg text is at
+-- m.args. This double mirrors that contract so the dispatch tests exercise the
+-- real shape (a plain string would not).
+local function cmd(args) return { args = args } end
 
 local SNAP = {
   character = "Wizard",
@@ -53,11 +57,28 @@ test("reset all requires two-stage confirm", function()
     now = function() return h.now end,
     confirm_window = 10,
   })
-  handlers["missions"]("reset")            -- first call: arm confirm, no clear
+  handlers["missions"](cmd("reset"))       -- first call: arm confirm, no clear
   eq(#h.cleared, 0, "not cleared yet")
   h.now = 105
-  handlers["missions"]("reset")            -- within window: clears all
+  handlers["missions"](cmd("reset"))       -- within window: clears all
   eq(h.cleared[1], "ALL")
+end)
+
+test("bare /missions dispatches the summary without error", function()
+  local h = { notes = {} }
+  local handlers = {}
+  commands.install({
+    command = function(name, fn) handlers[name] = fn end,
+    note = function(t) h.notes[#h.notes+1] = t end,
+    snapshot = function() return SNAP end,
+    clear_cooldowns = function() end,
+    now = function() return 0 end, confirm_window = 10,
+  })
+  handlers["missions"](cmd(""))            -- LuaMatch with empty args (bare command)
+  assert(contains(h.notes, "1 ready"), "summary emitted")
+  -- A LuaMatch with no args field at all must also be tolerated.
+  handlers["missions"]({})
+  assert(#h.notes > 0, "no error on argless match object")
 end)
 
 test("reset all confirm expires outside the window", function()
@@ -71,9 +92,9 @@ test("reset all confirm expires outside the window", function()
     now = function() return h.now end,
     confirm_window = 10,
   })
-  handlers["missions"]("reset")   -- arm at t=100
-  h.now = 111                     -- past the 10s window
-  handlers["missions"]("reset")   -- must re-arm, NOT clear
+  handlers["missions"](cmd("reset"))   -- arm at t=100
+  h.now = 111                          -- past the 10s window
+  handlers["missions"](cmd("reset"))   -- must re-arm, NOT clear
   eq(#h.cleared, 0, "must not clear after the window expired")
   eq(#h.notes, 2, "two arm messages emitted")
 end)
@@ -87,7 +108,7 @@ test("reset <key> clears immediately", function()
     clear_cooldowns = function(key) h.cleared[#h.cleared+1] = key or "ALL" end,
     now = function() return 0 end, confirm_window = 10,
   })
-  handlers["missions"]("reset market_gofer")
+  handlers["missions"](cmd("reset market_gofer"))
   eq(h.cleared[1], "market_gofer")
 end)
 

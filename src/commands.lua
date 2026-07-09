@@ -49,8 +49,10 @@ function M.install(api)
 
   local function emit(lines) for _, l in ipairs(lines) do note(l) end end
 
-  api.command("missions", function(arg)
-    arg = (arg or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  api.command("missions", function(m)
+    -- Mallard invokes command callbacks with a LuaMatch object; the argument
+    -- text (already trimmed) is m.args, not a plain string.
+    local arg = ((m and m.args) or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if arg == "" then
       emit(M.render_summary(snapshot()))
     elseif arg == "list" then
