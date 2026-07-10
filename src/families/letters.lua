@@ -5,7 +5,16 @@
 -- (the award line carries the real XP, which for DLI/difficult letters is the
 -- only source). A late difficult letter yields no award line and is not
 -- recorded — accepted v1 miss.
+--
+-- Also enriches the `check pigeonholes` listing: in each "DLA: Close by; …" row
+-- the code (DLA) becomes a clickable that sends "offer to deliver DLA", plus a
+-- vertically-aligned "(xp, xp/hr)" annotation.
+local board = require("board")
+
 local M = {}
+
+-- Map a pigeonhole code ("DLA") to its mission key ("letter_a").
+local function key_for_code(code) return "letter_" .. code:sub(3):lower() end
 
 -- id letter, label, seed xp, variable?
 local LETTERS = {
@@ -33,6 +42,13 @@ function M.definitions()
   return defs
 end
 
+-- Given a pigeonhole code ("DLA"), the description, and its {xp, rate} info (or
+-- nil), return span descriptors that linkify the code (clicking sends "offer to
+-- deliver <code>") and append the aligned annotation.
+function M.enrich_pigeonhole_row(code, desc, info)
+  return board.enrich_row(code, "offer to deliver " .. code, ": " .. desc, info)
+end
+
 local function to_num(s) return tonumber((tostring(s):gsub(",", ""))) end
 
 function M.install(api)
@@ -57,6 +73,24 @@ function M.install(api)
   api.trigger([[^You offer to give a .* letter to Frank\.$]], function()
     engine.cancel_active("letters")
   end)
+
+  -- Enrich the `check pigeonholes` listing. Guarded so unit tests that only wire
+  -- trigger/on_send/engine are unaffected. The start-latch above already parses
+  -- the clicked "offer to deliver <code>", so no code→key map is needed here.
+  if api.replace and api.span and api.info then
+    api.replace([[^(DL[A-I]): (.+)$]], function(m)
+      local code, desc = m[1], m[2]
+      local info = api.info(key_for_code(code))
+      local out
+      for _, s in ipairs(M.enrich_pigeonhole_row(code, desc, info)) do
+        local opts
+        if s.send or s.fg then opts = { send = s.send, fg = s.fg } end
+        local sp = api.span(s.text, opts)
+        out = out and (out .. sp) or sp
+      end
+      return out
+    end)
+  end
 end
 
 return M

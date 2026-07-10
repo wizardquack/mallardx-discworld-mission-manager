@@ -111,7 +111,12 @@ market.install({
   span = function(text, opts) return mud.span(text, opts) end,
   info = function(key) return engine.mission_info(key, cfg.travel_estimate) end,
 })
-letters.install({ trigger = trigger, on_send = on_send, engine = engine })
+letters.install({
+  trigger = trigger, on_send = on_send, engine = engine,
+  replace = function(pat, fn) mud.replace(pat, fn) end,
+  span = function(text, opts) return mud.span(text, opts) end,
+  info = function(key) return engine.mission_info(key, cfg.travel_estimate) end,
+})
 sausages.install({ trigger = trigger, engine = engine })
 
 -- ---------------------------------------------------------------------

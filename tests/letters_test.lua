@@ -73,4 +73,34 @@ test("letter-completion pattern is not end-anchored", function()
   assert(pat:sub(-1) ~= "$", "award line may append a reimbursement/collection clause")
 end)
 
+-- ── Pigeonhole listing enrichment ───────────────────────────────────────
+
+test("enrich_pigeonhole_row makes the code clickable with offer-to-deliver-code", function()
+  local spans = letters.enrich_pigeonhole_row("DLA", "Close by; smudged address", { xp = 12800, rate = 0 })
+  eq(spans[1].text, "DLA", "the code is the clickable")
+  eq(spans[1].send, "offer to deliver DLA", "clicking the code offers to deliver it")
+  eq(spans[2].text, ": Close by; smudged address", "the description follows the code, plain")
+  assert(spans[3].text:find("(12,800 xp, 0 xp/hr)", 1, true), "annotation shows xp and rate")
+end)
+
+test("install registers the pigeonhole enricher and looks up the right letter key", function()
+  local h = { replaces = {}, spans = {}, infos = {} }
+  local dummy = setmetatable({}, { __concat = function(a) return a end })
+  letters.install({
+    trigger = function() end, on_send = function() end,
+    engine = { register = function() end, start = function() end,
+               complete_active = function() end, cancel_active = function() end },
+    replace = function(pat, fn) h.replaces[#h.replaces + 1] = { pat = pat, fn = fn } end,
+    span = function(text, opts) h.spans[#h.spans + 1] = { text = text, opts = opts }; return dummy end,
+    info = function(key) h.infos[#h.infos + 1] = key; return { xp = 12800, rate = 0 } end,
+  })
+  eq(#h.replaces, 1, "one pigeonhole replace registered")
+  assert(h.replaces[1].pat:find("DL[A-I]", 1, true), "pattern targets DL codes")
+  h.replaces[1].fn({ [1] = "DLA", [2] = "Close by; smudged address" })
+  eq(h.spans[1].text, "DLA", "clickable code span emitted")
+  eq(h.spans[1].opts.send, "offer to deliver DLA", "code span offers to deliver")
+  eq(h.spans[2].text, ": Close by; smudged address", "plain description span emitted")
+  eq(h.infos[1], "letter_a", "looked up xp/rate for the DLA -> letter_a key")
+end)
+
 print(string.format("\n%d passed", passed))

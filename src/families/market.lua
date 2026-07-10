@@ -4,18 +4,12 @@
 -- the writ line. Completion/timeout/resign act on the family's active mission
 -- (the award line does not name the job).
 --
--- Also enriches Mr Werks' job board: each "BA) Advertising Manager" row becomes
--- a clickable that sends "apply for ba" plus a vertically-aligned "(xp, xp/hr)".
-local format = require("format")
+-- Also enriches Mr Werks' job board: in each "BA) Advertising Manager" row the
+-- code (BA) becomes a clickable that sends "apply for ba", plus a
+-- vertically-aligned "(xp, xp/hr)" annotation.
+local board = require("board")
 
 local M = {}
-
--- Pad job names to this display width so the annotations line up. The longest
--- job name ("Expert Street Maintenance Technician") is 36 columns.
-local NAME_COL = 38
-
-local function fmt_xp(n) return type(n) == "number" and format.thousands(n) or "—" end
-local function disp_len(s) return utf8.len(s) or #s end
 
 -- label, seed xp. Order is display order; keys are derived from the label.
 local JOBS = {
@@ -51,26 +45,11 @@ function M.definitions()
   return defs
 end
 
--- Pure: given a board code ("BA"), the job name, and its {xp, rate} info (or nil
--- for a job we don't recognise), return an ordered list of span descriptors —
--- { text, send?, fg? } — that linkify the name (clicking sends "apply for <code>")
--- and append a "(<xp> xp, <rate> xp/hr)" annotation padded to a fixed column so
--- annotations across rows line up vertically.
+-- Given a board code ("BA"), the job name, and its {xp, rate} info (or nil for
+-- an unrecognised job), return span descriptors that linkify the code (clicking
+-- sends "apply for <code>") and append the aligned annotation.
 function M.enrich_board_row(code, name, info)
-  local spans = {
-    { text = code .. ") " },
-    -- No fg: let the host apply its default clickable styling, so these links
-    -- match every other clickable in the client.
-    { text = name, send = "apply for " .. code:lower() },
-  }
-  if info then
-    local pad = NAME_COL - disp_len(name)
-    if pad < 1 then pad = 1 end
-    local annotation = string.rep(" ", pad)
-      .. "(" .. fmt_xp(info.xp) .. " xp, " .. format.thousands(info.rate or 0) .. " xp/hr)"
-    spans[#spans + 1] = { text = annotation }
-  end
-  return spans
+  return board.enrich_row(code, "apply for " .. code:lower(), ") " .. name, info)
 end
 
 local function to_num(s) return tonumber((tostring(s):gsub(",", ""))) end

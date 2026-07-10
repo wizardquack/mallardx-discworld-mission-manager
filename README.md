@@ -38,17 +38,27 @@ All commands are also available under the shorter alias `/mm` (e.g. `/mm list`).
 
 ## Job board enrichment
 
-When you read Mr Werks' employment board, each job row is enriched in place: the job
-name becomes a clickable that sends `apply for <code>` (e.g. clicking **Advertising
-Manager** on the `BA)` row sends `apply for ba`), and a right-aligned
-`(<xp>, <xp/hr>)` annotation is appended, vertically aligned across all rows:
+Two listings are enriched in place. On each row the **code** becomes a clickable that
+sends the accept command, and a vertically-aligned `(<xp>, <xp/hr>)` annotation is
+appended.
+
+**Mr Werks' employment board** — clicking the `BA` code sends `apply for ba`:
 
 ```
 BA) Advertising Manager                   (24,000 xp, 0 xp/hr)
 BB) Gofer                                 (6,400 xp, 0 xp/hr)
 ```
 
-XP/hour is 0 until you've completed a job at least once (it needs a measured duration).
+**Dead Letter Office** (`check pigeonholes`) — clicking the `DLA` code sends
+`offer to deliver DLA`:
+
+```
+DLA: Close by; smudged address            (12,800 xp, 0 xp/hr)
+DLB: Close by; terrible handwriting       (25,600 xp, 0 xp/hr)
+```
+
+XP/hour is 0 until you've completed that job at least once (it needs a measured
+duration).
 
 ## Settings
 
