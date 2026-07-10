@@ -29,6 +29,7 @@ function M.render_help()
     "  /missions help         Show this help",
     "  /missions list         Every mission ranked by XP/hour (ready + on cooldown)",
     "  /missions status       Your active mission and how long it's been running",
+    "  /missions cancel       Clear a stuck 'active' mission (e.g. after a missed completion)",
     "  /missions reset <key>  Clear one mission's cooldown (key from the list, e.g. market_gofer)",
     "  /missions reset        Clear ALL cooldowns (run twice within 10s to confirm)",
   }
@@ -74,6 +75,10 @@ function M.install(api)
       emit(M.render_list(snapshot()))
     elseif arg == "status" then
       emit(M.render_status(snapshot()))
+    elseif arg == "cancel" then
+      local label = api.clear_active and api.clear_active()
+      if label then note("Cancelled active mission: " .. label)
+      else note("No active mission to cancel.") end
     elseif arg == "reset" then
       -- Two-stage confirm for clearing everything.
       local t = now()
@@ -98,7 +103,7 @@ function M.install(api)
   -- same command via the meta `aliases` field — a string or array of strings).
   api.command("missions", handle,
     { description = "Discworld mission cooldowns, XP, and rates. Run /missions for help.",
-      usage = "missions [list|status|reset [key]|help]",
+      usage = "missions [list|status|cancel|reset [key]|help]",
       aliases = "mm" })
 end
 

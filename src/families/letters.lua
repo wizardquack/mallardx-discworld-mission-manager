@@ -57,8 +57,12 @@ function M.install(api)
 
   local latched = nil
 
-  api.on_send([[^offer to deliver DL([A-Ia-i])$]], function(m)
-    if m[1] then latched = "letter_" .. m[1]:lower() end
+  -- Accept both "offer to deliver DLA" (what the clickable sends) and a
+  -- manually-typed lowercase "offer to deliver dla" — Discworld commands are
+  -- case-insensitive. Capture the whole code and normalise it.
+  api.on_send([[^offer to deliver (.+)$]], function(m)
+    local id = (m[1] or ""):gsub("%s+$", ""):lower():match("^dl([a-i])$")
+    if id then latched = "letter_" .. id end
   end)
 
   api.trigger([[^Frank grabs a .* letter .* hands it to you\.$]], function()

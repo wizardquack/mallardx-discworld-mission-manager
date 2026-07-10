@@ -128,6 +128,36 @@ test("reset all confirm expires outside the window", function()
   eq(#h.notes, 2, "two arm messages emitted")
 end)
 
+test("cancel clears the active mission via clear_active", function()
+  local h = { cleared = 0, notes = {} }
+  local handlers = {}
+  commands.install({
+    command = function(name, fn) handlers[name] = fn end,
+    note = function(t) h.notes[#h.notes + 1] = t end,
+    snapshot = function() return SNAP end,
+    clear_cooldowns = function() end,
+    clear_active = function() h.cleared = h.cleared + 1; return "Gofer" end,
+    now = function() return 0 end, confirm_window = 10,
+  })
+  handlers["missions"](cmd("cancel"))
+  eq(h.cleared, 1, "clear_active invoked")
+  assert(contains(h.notes, "Cancelled active mission: Gofer"), "confirms what was cancelled")
+end)
+
+test("cancel with nothing active reports so", function()
+  local handlers, notes = {}, {}
+  commands.install({
+    command = function(name, fn) handlers[name] = fn end,
+    note = function(t) notes[#notes + 1] = t end,
+    snapshot = function() return SNAP end,
+    clear_cooldowns = function() end,
+    clear_active = function() return nil end,
+    now = function() return 0 end, confirm_window = 10,
+  })
+  handlers["missions"](cmd("cancel"))
+  assert(contains(notes, "No active mission to cancel."), "reports nothing to cancel")
+end)
+
 test("reset <key> clears immediately", function()
   local h = { cleared = {} }
   local handlers = {}

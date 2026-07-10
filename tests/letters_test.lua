@@ -45,10 +45,18 @@ end)
 
 test("offer then hand-over starts the latched letter", function()
   local h = harness()
-  find(h.sends, "offer to deliver")({ [1] = "c" })
+  find(h.sends, "offer to deliver")({ [1] = "DLC" })   -- what the clickable sends
   find(h.triggers, "grabs a")({})
   eq(h.calls[1][1], "start")
   eq(h.calls[1][2], "letter_c")
+end)
+
+test("a manually-typed lowercase offer also latches (case-insensitive)", function()
+  local h = harness()
+  find(h.sends, "offer to deliver")({ [1] = "dld" })    -- typed lowercase
+  find(h.triggers, "grabs a")({})
+  eq(h.calls[1][1], "start")
+  eq(h.calls[1][2], "letter_d", "lowercase 'dld' resolves to letter_d")
 end)
 
 test("award line completes the active letter with observed xp", function()

@@ -33,6 +33,7 @@ All commands are also available under the shorter alias `/mm` (e.g. `/mm list`).
 | `/missions` or `/missions help` | Show command help |
 | `/missions list` | Full ranked table of every mission (ready XP/rate + cooldown countdowns). Always shows everything, regardless of the panel display settings. |
 | `/missions status` | The active mission and how long it's been running |
+| `/missions cancel` | Clear a stuck "active" mission (e.g. after a completion the plugin missed) |
 | `/missions reset <key>` | Clear one mission's cooldown (key from the list, e.g. `market_gofer`) |
 | `/missions reset` | Clear ALL cooldowns (run twice within 10s to confirm) |
 

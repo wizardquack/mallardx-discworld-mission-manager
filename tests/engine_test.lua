@@ -176,6 +176,17 @@ test("snapshot active band carries absolute 'since' plus elapsed", function()
   eq(snap.active.elapsed, 75, "elapsed computed at snapshot time")
 end)
 
+test("clear_active clears the most-recent active and returns its label", function()
+  local h = make_engine()
+  h.now = 1000; h.engine.start("market_gofer")
+  local label = h.engine.clear_active()
+  eq(label, "Gofer", "returns the cleared mission's label")
+  eq(h.data["mission_state/Wizard"].market_gofer.active_since, nil, "active flag cleared")
+  local snap = h.engine.snapshot({ travel_estimate = 0, show_never_done = false })
+  eq(snap.active, nil, "no active mission after clear")
+  eq(h.engine.clear_active(), nil, "nil when nothing is active")
+end)
+
 test("mission_info returns effective XP and rate for a key, nil for unknown", function()
   local h = make_engine()  -- registers market_gofer (seed 6400), never completed
   local info = h.engine.mission_info("market_gofer", 0)

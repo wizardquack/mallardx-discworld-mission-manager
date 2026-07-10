@@ -231,6 +231,23 @@ function M.make(deps)
     return snap
   end
 
+  -- Clear the tracking flag on the currently-active mission (the most recently
+  -- started one — what /missions status shows). Returns its label, or nil if
+  -- nothing was active. User recovery for a mission stuck "active" after a
+  -- completion line we failed to parse.
+  local function clear_active()
+    local best_key, best_since = nil, nil
+    for key, st in pairs(missions) do
+      if st.active_since ~= nil and (best_since == nil or st.active_since > best_since) then
+        best_key, best_since = key, st.active_since
+      end
+    end
+    if best_key == nil then return nil end
+    missions[best_key].active_since = nil
+    persist(); on_change()
+    return (defs[best_key] and defs[best_key].label) or best_key
+  end
+
   -- Effective XP + XP/hour for a single registered mission, or nil for an
   -- unknown key. Used to annotate the job board without walking a full snapshot.
   local function mission_info(key, travel_estimate)
@@ -247,6 +264,7 @@ function M.make(deps)
     complete_active = complete_active,
     cancel_active = cancel_active,
     clear_cooldowns = clear_cooldowns,
+    clear_active = clear_active,
     snapshot = snapshot,
     mission_info = mission_info,
   }

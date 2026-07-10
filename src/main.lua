@@ -127,6 +127,7 @@ commands.install({
   note = function(t) mud.note(t) end,
   snapshot = full_snapshot,
   clear_cooldowns = function(key) engine.clear_cooldowns(key) end,
+  clear_active = function() return engine.clear_active() end,
   now = function() return os.time() end,
   confirm_window = 10,
 })
