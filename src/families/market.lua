@@ -102,7 +102,8 @@ function M.install(api)
   end)
 
   -- Award line → complete the active market mission.
-  api.trigger([[^You have been awarded ([\d,]+) experience points for .*completing this job\.$]], function(m)
+  -- No end anchor: delivery jobs append "  Report to Mr Werks to collect A$…".
+  api.trigger([[^You have been awarded ([\d,]+) experience points for .*completing this job\.]], function(m)
     engine.complete_active("market", { xp = to_num(m[1]) })
   end)
 

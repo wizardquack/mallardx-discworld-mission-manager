@@ -73,6 +73,26 @@ test("timeout and resign cancel the active market mission", function()
   eq(h.calls[2][1], "cancel")
 end)
 
+test("job-completion pattern is not end-anchored", function()
+  local h = harness()
+  local pat
+  for _, e in ipairs(h.triggers) do
+    if e.pat:find("completing this job", 1, true) then pat = e.pat end
+  end
+  assert(pat, "completion trigger registered")
+  assert(pat:sub(-1) ~= "$",
+    "must not require the line to end at 'this job.' — delivery award lines append reimbursement text")
+end)
+
+test("real delivery-job award line matches and captures the xp", function()
+  -- Actual line from the game log (2026-07-10); the reimbursement clause after
+  -- the period is what broke the old end-anchored pattern.
+  local line = "You have been awarded 16800 experience points for completing this job.  Report to Mr Werks to collect A$8.50 and A$25 reimbursement."
+  -- Lua-pattern mirror of the fixed (un-anchored) Rust completion regex.
+  local xp = line:match("^You have been awarded ([%d,]+) experience points for .*completing this job%.")
+  eq(xp, "16800", "captures the xp despite the trailing reimbursement text")
+end)
+
 -- ── Job-board enrichment ────────────────────────────────────────────────
 
 test("enrich_board_row linkifies the name and appends the annotation", function()

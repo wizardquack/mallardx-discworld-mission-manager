@@ -116,6 +116,16 @@ function M.make(deps)
     if defs[key] == nil then return end
     local st = state_for(key)
     local t = now()
+    -- One active mission per family: these Discworld jobs are held one at a
+    -- time, so starting a new one clears any stale active flag left on a sibling
+    -- (e.g. a completion whose award line we failed to parse). Prevents an
+    -- orphaned "active" mission from lingering or resurfacing.
+    local family = defs[key].family
+    for k, s in pairs(missions) do
+      if k ~= key and s.active_since ~= nil and defs[k] and defs[k].family == family then
+        s.active_since = nil
+      end
+    end
     st.active_since = t
     if data ~= nil then st.data = data end
     if defs[key].cooldown_from == "start" then

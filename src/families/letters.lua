@@ -49,7 +49,8 @@ function M.install(api)
     if latched then engine.start(latched) end
   end)
 
-  api.trigger([[^You have been awarded ([\d,]+) experience points for delivering this letter\.$]], function(m)
+  -- No end anchor: the award line may append a reimbursement/collection clause.
+  api.trigger([[^You have been awarded ([\d,]+) experience points for delivering this letter\.]], function(m)
     engine.complete_active("letters", { xp = to_num(m[1]) })
   end)
 

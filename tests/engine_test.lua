@@ -151,6 +151,21 @@ test("ready ties with equal XP fall back to deterministic key order", function()
   assert(ai and bi and ai < bi, "equal-rate, equal-XP ties order by key (aaa before bbb)")
 end)
 
+test("starting a job clears only a same-family stale active (one job at a time)", function()
+  local h = make_engine()  -- registers market_gofer (market) and sausages (sausages)
+  h.engine.register({ key = "market_courier", family = "market", label = "Courier",
+                      seed_xp = 5000, cooldown = 3600, cooldown_from = "complete", variable_xp = false })
+  h.now = 1000; h.engine.start("sausages")        -- active in another family
+  h.now = 1010; h.engine.start("market_gofer")    -- an orphaned market active (completion missed)
+  h.now = 1020; h.engine.start("market_courier")  -- applying for a new market job
+  local ms = h.data["mission_state/Wizard"]
+  eq(ms.market_gofer.active_since, nil, "stale same-family active is cleared")
+  assert(ms.market_courier.active_since ~= nil, "the newly started job is active")
+  assert(ms.sausages.active_since ~= nil, "a different family's active is preserved")
+  local snap = h.engine.snapshot({ travel_estimate = 0, show_never_done = false })
+  eq(snap.active.key, "market_courier", "panel shows the current job, not the orphan")
+end)
+
 test("snapshot active band carries absolute 'since' plus elapsed", function()
   local h = make_engine()
   h.engine.start("market_gofer")   -- active_since = now() = 1000

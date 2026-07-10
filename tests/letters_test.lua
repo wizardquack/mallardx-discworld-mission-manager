@@ -63,4 +63,14 @@ test("offering the letter back cancels", function()
   eq(h.calls[1][1], "cancel"); eq(h.calls[1][2], "letters")
 end)
 
+test("letter-completion pattern is not end-anchored", function()
+  local h = harness()
+  local pat
+  for _, e in ipairs(h.triggers) do
+    if e.pat:find("delivering this letter", 1, true) then pat = e.pat end
+  end
+  assert(pat, "completion trigger registered")
+  assert(pat:sub(-1) ~= "$", "award line may append a reimbursement/collection clause")
+end)
+
 print(string.format("\n%d passed", passed))

@@ -20,7 +20,8 @@ function M.install(api)
     engine.start("sausages", { amount = to_num(m[1]), critter = m[2] })
   end)
 
-  api.trigger([[^You have been awarded ([\d,]+) experience points for completing this order\.$]], function(m)
+  -- No end anchor: the award line may append a reimbursement/collection clause.
+  api.trigger([[^You have been awarded ([\d,]+) experience points for completing this order\.]], function(m)
     engine.complete_active("sausages", { xp = to_num(m[1]) })
   end)
 
