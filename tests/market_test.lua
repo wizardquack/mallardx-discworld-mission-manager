@@ -57,6 +57,14 @@ test("applying then receiving a writ starts the latched job", function()
   eq(h.calls[1][2], "market_gofer")
 end)
 
+test("thirst quencher starts without a writ (Mr Werks asks for a drink)", function()
+  local h = harness()
+  find(h.sends, "apply for")({ [1] = "thirst quencher" })  -- latch by job name
+  find(h.triggers, "I'm thirsty")({})                       -- the no-writ start line
+  eq(h.calls[1][1], "start")
+  eq(h.calls[1][2], "market_thirst_quencher")
+end)
+
 test("award line completes the active market mission with observed xp", function()
   local h = harness()
   find(h.triggers, "completing this job")({ [1] = "6,400" })

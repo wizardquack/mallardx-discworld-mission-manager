@@ -80,6 +80,12 @@ function M.install(api)
     if latched then engine.start(latched) end
   end)
 
+  -- Thirst Quencher gives no writ; instead Mr Werks asks you to fetch a drink.
+  -- Treat that request as the start confirmation.
+  api.trigger([[^Mr Werks says to you.*: I'm thirsty!]], function()
+    if latched then engine.start(latched) end
+  end)
+
   -- Award line → complete the active market mission.
   -- No end anchor: delivery jobs append "  Report to Mr Werks to collect A$…".
   api.trigger([[^You have been awarded ([\d,]+) experience points for .*completing this job\.]], function(m)
