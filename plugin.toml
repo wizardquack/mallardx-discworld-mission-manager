@@ -12,8 +12,6 @@ license = "MIT"
 [permissions]
 # char.info: used only to key persistence by character name (cooldowns are per-character).
 gmcp_access = ["char.info", "char.info.*"]
-# Required to click a ready mission in the panel and have it send "apply for …".
-sends = true
 # Required for the optional desktop notification when a cooldown expires.
 notifications = true
 
