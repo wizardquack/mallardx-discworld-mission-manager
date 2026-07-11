@@ -127,7 +127,7 @@ commands.install({
   note = function(t) mud.note(t) end,
   snapshot = full_snapshot,
   clear_cooldowns = function(key) engine.clear_cooldowns(key) end,
-  clear_active = function() return engine.clear_active() end,
+  clear_active = function(key) return engine.clear_active(key) end,
   now = function() return os.time() end,
   confirm_window = 10,
 })
@@ -141,15 +141,21 @@ gmcp.on("char.info", function(_pkg, data)
   end
 end)
 
+-- gmcp.on won't replay char.info to a plugin (re)loaded mid-session, and with
+-- no character set persist() is a silent no-op — the whole session's state
+-- would die with the plugin. Seed from the cached frame so a dev reload keeps
+-- persisting without a re-login.
+do
+  local cached = gmcp.get("char.info.name")
+  if type(cached) == "string" and cached ~= "" then
+    engine.set_character(cached)
+  end
+end
+
 -- ---------------------------------------------------------------------
 -- Panel handshake + settings reactivity.
 -- ---------------------------------------------------------------------
 panel:on_message("ready", function() pusher.force(current_snapshot()) end)
-panel:on_message("apply", function(data)
-  if type(data) == "table" and type(data.cmd) == "string" and data.cmd ~= "" then
-    mud.send(data.cmd)
-  end
-end)
 panel:on_message("reset", function(data)
   if type(data) == "table" and type(data.key) == "string" then
     engine.clear_cooldowns(data.key)

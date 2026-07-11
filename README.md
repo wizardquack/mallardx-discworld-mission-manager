@@ -18,10 +18,11 @@ points…") is used thereafter.
 
 ## Panel
 
-Dock the **Missions** panel (right side by default). It shows the active mission and an
+Dock the **Missions** panel (right side by default). It shows your active missions
+(several can run at once — the game allows one active job per family, e.g. a Werks job
+alongside a dead letter delivery) and an
 **On cooldown** list with live countdowns. The **Ready** list (missions available now,
-ranked by XP/hour) is off by default — turn on *Show ready missions in panel* to enable it;
-click a ready mission there to send its `apply for …` / `offer to deliver …` command.
+ranked by XP/hour) is off by default — turn on *Show ready missions in panel* to enable it.
 Right-click for "Reset all cooldowns".
 
 ## Commands
@@ -31,35 +32,16 @@ All commands are also available under the shorter alias `/mm` (e.g. `/mm list`).
 | Command | Effect |
 |---------|--------|
 | `/missions` or `/missions help` | Show command help |
-| `/missions list` | Full ranked table of every mission (ready XP/rate + cooldown countdowns). Always shows everything, regardless of the panel display settings. |
-| `/missions status` | The active mission and how long it's been running |
-| `/missions cancel` | Clear a stuck "active" mission (e.g. after a completion the plugin missed) |
-| `/missions reset <key>` | Clear one mission's cooldown (key from the list, e.g. `market_gofer`) |
+| `/missions list` | Full ranked table of every mission (active runtimes + ready XP/rate + cooldown countdowns). Always shows everything, regardless of the panel display settings. |
+| `/missions status` | Your active missions and how long each has been running |
+| `/missions cancel [job]` | Clear a stuck "active" mission (e.g. after a completion the plugin missed). With several missions active, name the one to clear — bare `cancel` lists them. |
+| `/missions reset <job>` | Clear one mission's cooldown (e.g. `/mm reset gofer`) |
+
+`<job>` is any case-insensitive fragment of the label shown in `/missions list` (or an
+exact internal key — the disambiguation output prints those). `/mm cancel lackey`,
+`/mm reset dlc`, and `/mm reset far away` all resolve (no quotes needed — the fragment
+may contain spaces); an ambiguous fragment lists the candidates instead of guessing.
 | `/missions reset` | Clear ALL cooldowns (run twice within 10s to confirm) |
-
-## Job board enrichment
-
-Two listings are enriched in place. On each row the **code** becomes a clickable that
-sends the accept command, and a vertically-aligned `(<xp>, <xp/hr>)` annotation is
-appended.
-
-**Mr Werks' employment board** — clicking the `BA` code sends `apply for ba`:
-
-```
-BA) Advertising Manager                   (24,000 xp, 0 xp/hr)
-BB) Gofer                                 (6,400 xp, 0 xp/hr)
-```
-
-**Dead Letter Office** (`check pigeonholes`) — clicking the `DLA` code sends
-`offer to deliver DLA`:
-
-```
-DLA: Close by; smudged address            (12,800 xp, 0 xp/hr)
-DLB: Close by; terrible handwriting       (25,600 xp, 0 xp/hr)
-```
-
-XP/hour is 0 until you've completed that job at least once (it needs a measured
-duration).
 
 ## Settings
 
@@ -85,18 +67,3 @@ are unit-tested with the system `lua`:
 ```sh
 for f in tests/*_test.lua; do echo "== $f =="; lua "$f" || exit 1; done
 ```
-
-### Manual verification (in the running app)
-
-1. Load the plugin against `discworld.starturtle.net`; open the **Missions** panel.
-2. Log in a character → panel header shows the name (via `char.info`).
-3. Go to the Job Market, `apply for Gofer`, accept the writ → panel shows **Active: Gofer**;
-   `/missions status` confirms it.
-4. Complete the job → note prints the XP; Gofer moves to **On cooldown** with a ~60:00
-   countdown that ticks down each second; `/missions list` shows the countdown.
-5. `/missions reset market_gofer` → Gofer leaves the cooldown list immediately; it also
-   reappears in `/missions list` under Ready.
-6. Turn on *Show ready missions in panel* → the panel's **Ready** section appears; turn it
-   off → the section disappears.
-7. Disconnect and reconnect → the remaining cooldown survives (persisted per character).
-8. `/missions reset` twice within 10s → all cooldowns clear.

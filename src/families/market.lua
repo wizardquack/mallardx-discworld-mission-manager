@@ -39,7 +39,7 @@ function M.definitions()
     defs[#defs + 1] = {
       key = key_for(label), family = "market", label = label,
       seed_xp = j[2], cooldown = 3600, cooldown_from = "complete",
-      variable_xp = false, apply_cmd = "apply for " .. label,
+      variable_xp = false,
     }
   end
   return defs

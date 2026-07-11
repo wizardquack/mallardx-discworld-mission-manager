@@ -21,9 +21,19 @@ local function cmd(args) return { args = args } end
 
 local SNAP = {
   character = "Wizard",
-  active = { key = "sausages", label = "Sam Slager sausages", elapsed = 75 },
-  ready = { { key="market_gofer", label="Gofer", xp=6400, rate=64000, apply_cmd="apply for Gofer" } },
+  active = { { key = "sausages", label = "Sam Slager sausages", elapsed = 75 } },
+  ready = { { key="market_gofer", label="Gofer", xp=6400, rate=64000 } },
   cooling = { { key="letter_a", label="DLA — Close by; smudged address", xp=12800, rate=9000, ready_at=5000, remaining=125 } },
+}
+
+-- Two concurrently active missions (one per family, as the game allows).
+local SNAP_TWO_ACTIVE = {
+  character = "Wizard",
+  active = {
+    { key = "market_lackey", label = "Delivery Lackey", elapsed = 600 },
+    { key = "letter_c", label = "DLC — Close by; vague address", elapsed = 75 },
+  },
+  ready = {}, cooling = {},
 }
 
 test("render_help documents the subcommands and the /mm alias", function()
@@ -63,6 +73,21 @@ test("status shows active elapsed or idle", function()
   assert(contains(commands.render_status(SNAP), "Sam Slager sausages"))
   local idle = { character="Wizard", active=nil, ready={}, cooling={} }
   assert(contains(commands.render_status(idle), "No active mission"))
+end)
+
+test("status lists every concurrently active mission", function()
+  local lines = commands.render_status(SNAP_TWO_ACTIVE)
+  eq(#lines, 2, "one line per active mission")
+  assert(contains(lines, "Delivery Lackey"), "first active shown")
+  assert(contains(lines, "DLC — Close by; vague address"), "second active shown")
+end)
+
+test("list leads with an Active section when missions are running", function()
+  local lines = commands.render_list(SNAP_TWO_ACTIVE)
+  eq(lines[1], "Active:", "active section first")
+  assert(contains(lines, "Delivery Lackey"), "active row present")
+  local no_active = { character="W", active=nil, ready={}, cooling={} }
+  eq(commands.render_list(no_active)[1], "Ready:", "no Active section when idle")
 end)
 
 test("reset all requires two-stage confirm", function()
@@ -128,20 +153,113 @@ test("reset all confirm expires outside the window", function()
   eq(#h.notes, 2, "two arm messages emitted")
 end)
 
-test("cancel clears the active mission via clear_active", function()
-  local h = { cleared = 0, notes = {} }
+test("bare cancel with one active clears it, passing its key", function()
+  local h = { cleared = {}, notes = {} }
   local handlers = {}
   commands.install({
     command = function(name, fn) handlers[name] = fn end,
     note = function(t) h.notes[#h.notes + 1] = t end,
     snapshot = function() return SNAP end,
     clear_cooldowns = function() end,
-    clear_active = function() h.cleared = h.cleared + 1; return "Gofer" end,
+    clear_active = function(key) h.cleared[#h.cleared + 1] = key; return "Sam Slager sausages" end,
     now = function() return 0 end, confirm_window = 10,
   })
   handlers["missions"](cmd("cancel"))
-  eq(h.cleared, 1, "clear_active invoked")
-  assert(contains(h.notes, "Cancelled active mission: Gofer"), "confirms what was cancelled")
+  eq(#h.cleared, 1, "clear_active invoked")
+  eq(h.cleared[1], "sausages", "the single active's key is passed explicitly")
+  assert(contains(h.notes, "Cancelled active mission: Sam Slager sausages"), "confirms what was cancelled")
+end)
+
+test("bare cancel with several actives lists them instead of guessing", function()
+  local h = { cleared = {}, notes = {} }
+  local handlers = {}
+  commands.install({
+    command = function(name, fn) handlers[name] = fn end,
+    note = function(t) h.notes[#h.notes + 1] = t end,
+    snapshot = function() return SNAP_TWO_ACTIVE end,
+    clear_cooldowns = function() end,
+    clear_active = function(key) h.cleared[#h.cleared + 1] = key; return "x" end,
+    now = function() return 0 end, confirm_window = 10,
+  })
+  handlers["missions"](cmd("cancel"))
+  eq(#h.cleared, 0, "nothing cancelled without an explicit key")
+  assert(contains(h.notes, "Several missions are active"), "explains the ambiguity")
+  assert(contains(h.notes, "/missions cancel market_lackey"), "offers each key")
+  assert(contains(h.notes, "/missions cancel letter_c"), "offers each key")
+end)
+
+test("cancel <key> clears exactly that mission; unknown key says so", function()
+  local h = { cleared = {}, notes = {} }
+  local handlers = {}
+  commands.install({
+    command = function(name, fn) handlers[name] = fn end,
+    note = function(t) h.notes[#h.notes + 1] = t end,
+    snapshot = function() return SNAP_TWO_ACTIVE end,
+    clear_cooldowns = function() end,
+    clear_active = function(key)
+      h.cleared[#h.cleared + 1] = key
+      if key == "letter_c" then return "DLC — Close by; vague address" end
+      return nil
+    end,
+    now = function() return 0 end, confirm_window = 10,
+  })
+  handlers["missions"](cmd("cancel letter_c"))
+  eq(h.cleared[1], "letter_c", "explicit key passed through")
+  assert(contains(h.notes, "Cancelled active mission: DLC"), "confirms the targeted cancel")
+  h.notes = {}
+  handlers["missions"](cmd("cancel bogus"))
+  eq(#h.cleared, 1, "no clear attempted for an unmatched token")
+  assert(contains(h.notes, "No active mission matches 'bogus'."), "typo'd token is called out")
+end)
+
+test("cancel accepts a case-insensitive label fragment", function()
+  local h = { cleared = {}, notes = {} }
+  local handlers = {}
+  commands.install({
+    command = function(name, fn) handlers[name] = fn end,
+    note = function(t) h.notes[#h.notes + 1] = t end,
+    snapshot = function() return SNAP_TWO_ACTIVE end,
+    clear_cooldowns = function() end,
+    clear_active = function(key) h.cleared[#h.cleared + 1] = key; return "Delivery Lackey" end,
+    now = function() return 0 end, confirm_window = 10,
+  })
+  handlers["missions"](cmd("cancel lackey"))
+  eq(h.cleared[1], "market_lackey", "fragment resolves to the matching active's key")
+  h.notes = {}
+  -- "c" appears in both market_lackey and letter_c → ambiguous, lists both.
+  handlers["missions"](cmd("cancel c"))
+  eq(#h.cleared, 1, "ambiguous fragment cancels nothing")
+  assert(contains(h.notes, "matches several active missions"), "ambiguity explained")
+  assert(contains(h.notes, "/missions cancel market_lackey"), "offers exact keys")
+  assert(contains(h.notes, "/missions cancel letter_c"), "offers exact keys")
+end)
+
+test("resolve prefers an exact key over substring hits", function()
+  local rows = {
+    { key = "letter_c", label = "DLC" },
+    { key = "letter_cc", label = "DLCC" },  -- substring-contains "letter_c"
+  }
+  local hit = commands.resolve("letter_c", rows)
+  eq(hit.key, "letter_c", "exact key wins despite multiple substring matches")
+end)
+
+test("reset accepts a label fragment and validates unknown tokens", function()
+  local h = { cleared = {}, notes = {} }
+  local handlers = {}
+  commands.install({
+    command = function(name, fn) handlers[name] = fn end,
+    note = function(t) h.notes[#h.notes + 1] = t end,
+    snapshot = function() return SNAP end,
+    clear_cooldowns = function(key) h.cleared[#h.cleared + 1] = key end,
+    now = function() return 0 end, confirm_window = 10,
+  })
+  handlers["missions"](cmd("reset dla"))   -- matches the cooling "DLA — …" label
+  eq(h.cleared[1], "letter_a", "fragment resolves against every band")
+  assert(contains(h.notes, "Cleared cooldown: DLA"), "confirms with the label, not the key")
+  h.notes = {}
+  handlers["missions"](cmd("reset zzz"))
+  eq(#h.cleared, 1, "unknown token clears nothing")
+  assert(contains(h.notes, "No mission matches 'zzz'."), "unknown token reported")
 end)
 
 test("cancel with nothing active reports so", function()

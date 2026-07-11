@@ -1,24 +1,39 @@
+/* Mallard injects theme tokens onto every plugin iframe via CSS variables
+   (`set-theme` writes --bg/--fg/--fg-muted/--ansi-N/… to :root) and applies
+   the host typography (--font-family/--font-size) there, so body text
+   inherits the game font by the cascade — don't pin a font-family here.
+   Hex fallbacks keep the panel readable in a standalone-browser preview. */
+
 :root {
-  --fg: var(--color-text, #d8d8d8);
-  --bg: var(--color-background, #1a1a1a);
-  --accent: var(--color-accent, #6cc06c);
-  --dim: #888;
+  --bg:    #1a1a1a;
+  --fg:    #d8d8d8;
+  --muted: var(--fg-muted, #888);
+  /* Theme-aware status green — mallard injects --ansi-10 per theme so this
+     adapts to light/dark; the hex fallback keeps us readable standalone. */
+  --good:    var(--ansi-10, #4ade80);
+  --band-bg: color-mix(in srgb, var(--fg) 5%, transparent);
 }
+
 * { box-sizing: border-box; }
-body { margin: 0; font: 12px/1.4 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
+
+body { margin: 0; color: var(--fg); background: var(--bg); }
+
 .missions { padding: 6px 8px; }
+#active { margin-bottom: 6px; }
 .active {
-  padding: 4px 6px; margin-bottom: 6px; border-left: 3px solid var(--accent);
-  background: rgba(255,255,255,0.04);
+  padding: 4px 6px; margin-bottom: 2px; border-left: 3px solid var(--good);
+  background: var(--band-bg);
 }
-.active .elapsed { color: var(--dim); margin-left: 4px; }
-.section-title { font-weight: 600; color: var(--dim); text-transform: uppercase; font-size: 10px; margin: 6px 0 2px; }
+.active:last-child { margin-bottom: 0; }
+.active .elapsed { color: var(--muted); margin-left: 4px; }
+.section-title {
+  font: 600 11px/1.4 system-ui, sans-serif;
+  color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px;
+  margin: 6px 0 2px;
+}
 .list { list-style: none; margin: 0; padding: 0; }
-.row { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 4px; border-radius: 3px; gap: 6px; }
+.row { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 4px; gap: 6px; }
 .row .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row .meta { color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.row.ready { cursor: pointer; }
-.row.ready:hover { background: rgba(108,192,108,0.15); }
-.row .rate { color: var(--accent); }
-.row .count { color: var(--dim); font-size: 10px; }
-.empty { color: var(--dim); padding: 2px 4px; font-style: italic; }
+.row .meta { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.row .rate { color: var(--good); }
+.empty { color: var(--muted); padding: 2px 4px; font-style: italic; }

@@ -27,16 +27,22 @@ function M.render_help()
     "Discworld Mission Manager — commands (alias /mm):",
     "  /missions              Show this help",
     "  /missions help         Show this help",
-    "  /missions list         Every mission ranked by XP/hour (ready + on cooldown)",
-    "  /missions status       Your active mission and how long it's been running",
-    "  /missions cancel       Clear a stuck 'active' mission (e.g. after a missed completion)",
-    "  /missions reset <key>  Clear one mission's cooldown (key from the list, e.g. market_gofer)",
+    "  /missions list         Every mission ranked by XP/hour (active + ready + on cooldown)",
+    "  /missions status       Your active missions and how long each has been running",
+    "  /missions cancel [job] Clear a stuck 'active' mission (name a job when several are active)",
+    "  /missions reset <job>  Clear one mission's cooldown (e.g. 'reset gofer')",
     "  /missions reset        Clear ALL cooldowns (run twice within 10s to confirm)",
+    "<job> is any part of the label as shown in the list (case-insensitive), or an exact key.",
   }
 end
 
 function M.render_list(snap)
-  local lines = { "Ready:" }
+  local lines = {}
+  for _, a in ipairs(snap.active or {}) do
+    if #lines == 0 then lines[1] = "Active:" end
+    lines[#lines+1] = "  " .. ljust(a.label, 40) .. " running " .. format.duration(a.elapsed)
+  end
+  lines[#lines+1] = "Ready:"
   if #snap.ready == 0 then lines[#lines+1] = "  (none)" end
   for _, r in ipairs(snap.ready) do
     lines[#lines+1] = "  " .. ljust(r.label, 40) .. " " .. rjust(xp_str(r.xp), 10)
@@ -51,8 +57,31 @@ function M.render_list(snap)
 end
 
 function M.render_status(snap)
-  if not snap.active then return { "No active mission." } end
-  return { string.format("Active: %s — running %s", snap.active.label, format.duration(snap.active.elapsed)) }
+  local actives = snap.active or {}
+  if #actives == 0 then return { "No active mission." } end
+  local lines = {}
+  for _, a in ipairs(actives) do
+    lines[#lines+1] = string.format("Active: %s — running %s", a.label, format.duration(a.elapsed))
+  end
+  return lines
+end
+
+-- Resolve a user-typed token against candidate rows ({key=..., label=...}).
+-- An exact key always wins; otherwise a case-insensitive substring of the key
+-- or label. Returns the single match, or nil plus every match (empty or >1) so
+-- the caller can list the ambiguity. Lets users type what /missions list shows
+-- ("lackey", "dlc") instead of internal keys, which are too long to display.
+function M.resolve(token, rows)
+  for _, r in ipairs(rows) do if r.key == token then return r end end
+  local needle = token:lower()
+  local hits = {}
+  for _, r in ipairs(rows) do
+    if r.key:lower():find(needle, 1, true) or r.label:lower():find(needle, 1, true) then
+      hits[#hits + 1] = r
+    end
+  end
+  if #hits == 1 then return hits[1] end
+  return nil, hits
 end
 
 function M.install(api)
@@ -63,6 +92,13 @@ function M.install(api)
   local confirm_armed_at = nil
 
   local function emit(lines) for _, l in ipairs(lines) do note(l) end end
+
+  local function note_candidates(intro, cmd, rows)
+    note(intro)
+    for _, r in ipairs(rows) do
+      note("  /missions " .. cmd .. " " .. r.key .. "   (" .. r.label .. ")")
+    end
+  end
 
   -- Shared handler so /missions and its /mm alias behave identically. Mallard
   -- invokes command callbacks with a LuaMatch object; the (already-trimmed)
@@ -75,8 +111,31 @@ function M.install(api)
       emit(M.render_list(snapshot()))
     elseif arg == "status" then
       emit(M.render_status(snapshot()))
-    elseif arg == "cancel" then
-      local label = api.clear_active and api.clear_active()
+    elseif arg == "cancel" or arg:match("^cancel%s+%S") then
+      local token = arg:match("^cancel%s+(.+)$")
+      local actives = snapshot().active or {}
+      local target
+      if token then
+        local hit, hits = M.resolve(token, actives)
+        if hit == nil then
+          if hits and #hits > 1 then
+            note_candidates("'" .. token .. "' matches several active missions:", "cancel", hits)
+          else
+            note("No active mission matches '" .. token .. "'.")
+          end
+          return
+        end
+        target = hit
+      elseif #actives > 1 then
+        -- Bare cancel is only unambiguous with a single active mission; with
+        -- several (one per family is possible) the user must name one.
+        note_candidates("Several missions are active — pick one (part of the name works):",
+                        "cancel", actives)
+        return
+      else
+        target = actives[1]
+      end
+      local label = target and api.clear_active and api.clear_active(target.key)
       if label then note("Cancelled active mission: " .. label)
       else note("No active mission to cancel.") end
     elseif arg == "reset" then
@@ -91,9 +150,25 @@ function M.install(api)
         note("Clear ALL cooldowns? Run '/missions reset' again within " .. confirm_window .. "s to confirm.")
       end
     elseif arg:match("^reset%s+%S") then
-      local key = arg:gsub("^reset%s+", "")
-      api.clear_cooldowns(key)
-      note("Cleared cooldown: " .. key)
+      local token = arg:gsub("^reset%s+", "")
+      -- Candidates come from every band (a cooldown_from="start" mission can be
+      -- active AND cooling at once — dedupe by key).
+      local snap = snapshot()
+      local rows, seen = {}, {}
+      for _, band in ipairs({ snap.active or {}, snap.ready or {}, snap.cooling or {} }) do
+        for _, r in ipairs(band) do
+          if not seen[r.key] then seen[r.key] = true; rows[#rows + 1] = r end
+        end
+      end
+      local hit, hits = M.resolve(token, rows)
+      if hit then
+        api.clear_cooldowns(hit.key)
+        note("Cleared cooldown: " .. hit.label)
+      elseif hits and #hits > 1 then
+        note_candidates("'" .. token .. "' matches several missions:", "reset", hits)
+      else
+        note("No mission matches '" .. token .. "'.")
+      end
     else
       emit(M.render_help())
     end

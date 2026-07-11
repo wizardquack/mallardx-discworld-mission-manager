@@ -36,7 +36,6 @@ test("definitions cover DLA–DLI with seeds and variable difficult letter", fun
   local by_key = {}
   for _, d in ipairs(defs) do by_key[d.key] = d end
   eq(by_key["letter_a"].seed_xp, 12800)
-  eq(by_key["letter_a"].apply_cmd, "offer to deliver DLA")
   eq(by_key["letter_i"].variable_xp, true, "difficult letter is variable")
   eq(by_key["letter_a"].family, "letters")
   eq(by_key["letter_d"].seed_xp, 47823)

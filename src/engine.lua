@@ -181,19 +181,26 @@ function M.make(deps)
     local t = now()
     local snap = { character = character, active = nil, ready = {}, cooling = {} }
 
-    -- Active band: the single most-recently-started active mission overall.
-    local active_key, active_since = nil, nil
+    -- Active band: every active mission, longest-running first. The game holds
+    -- one active job per *family*, not one overall — a Werks job and a dead
+    -- letter delivery can run side by side. nil (not an empty table) when
+    -- nothing is active, so the panel bridge never sees an ambiguous {}.
+    local actives = {}
     for key, st in pairs(missions) do
-      if st.active_since ~= nil and (active_since == nil or st.active_since > active_since) then
-        active_key, active_since = key, st.active_since
+      if st.active_since ~= nil then
+        -- `elapsed` is fresh for command rendering; `since` (absolute unix time)
+        -- lets the panel tick the elapsed counter client-side, once per second,
+        -- without a Lua push per tick — the same trick cooling rows use.
+        actives[#actives + 1] = { key = key, label = (defs[key] and defs[key].label) or key,
+                                  elapsed = t - st.active_since, since = st.active_since }
       end
     end
-    if active_key then
-      -- `elapsed` is fresh for command rendering; `since` (absolute unix time)
-      -- lets the panel tick the elapsed counter client-side, once per second,
-      -- without a Lua push per tick — the same trick cooling rows use.
-      snap.active = { key = active_key, label = defs[active_key].label,
-                      elapsed = t - active_since, since = active_since }
+    if #actives > 0 then
+      table.sort(actives, function(a, b)
+        if a.since ~= b.since then return a.since < b.since end
+        return a.key < b.key
+      end)
+      snap.active = actives
     end
 
     for key, def in pairs(defs) do
@@ -209,7 +216,7 @@ function M.make(deps)
       elseif st.active_since == nil then
         local done = (st.count or 0) > 0
         if done or show_never then
-          snap.ready[#snap.ready + 1] = { key = key, label = def.label, xp = eff, rate = rate, apply_cmd = def.apply_cmd }
+          snap.ready[#snap.ready + 1] = { key = key, label = def.label, xp = eff, rate = rate }
         end
       end
     end
@@ -231,11 +238,19 @@ function M.make(deps)
     return snap
   end
 
-  -- Clear the tracking flag on the currently-active mission (the most recently
-  -- started one — what /missions status shows). Returns its label, or nil if
-  -- nothing was active. User recovery for a mission stuck "active" after a
-  -- completion line we failed to parse.
-  local function clear_active()
+  -- Clear the tracking flag on an active mission. With a key, clears exactly
+  -- that mission (nil if it isn't active); with none, clears the most recently
+  -- started one. Returns the cleared mission's label, or nil if nothing
+  -- matched. User recovery for a mission stuck "active" after a completion
+  -- line we failed to parse.
+  local function clear_active(key)
+    if key ~= nil then
+      local st = missions[key]
+      if st == nil or st.active_since == nil then return nil end
+      st.active_since = nil
+      persist(); on_change()
+      return (defs[key] and defs[key].label) or key
+    end
     local best_key, best_since = nil, nil
     for key, st in pairs(missions) do
       if st.active_since ~= nil and (best_since == nil or st.active_since > best_since) then

@@ -31,7 +31,7 @@ local function make_engine(over)
   for k,v in pairs(over or {}) do deps[k] = v end
   h.engine = engine_mod.make(deps)
   -- Register a couple of definitions.
-  h.engine.register({ key="market_gofer", family="market", label="Gofer", seed_xp=6400, cooldown=3600, cooldown_from="complete", variable_xp=false, apply_cmd="apply for Gofer" })
+  h.engine.register({ key="market_gofer", family="market", label="Gofer", seed_xp=6400, cooldown=3600, cooldown_from="complete", variable_xp=false })
   h.engine.register({ key="sausages", family="sausages", label="Sam Slager sausages", seed_xp=nil, cooldown=3600, cooldown_from="complete", variable_xp=true })
   h.engine.set_character("Wizard")
   return h
@@ -163,7 +163,24 @@ test("starting a job clears only a same-family stale active (one job at a time)"
   assert(ms.market_courier.active_since ~= nil, "the newly started job is active")
   assert(ms.sausages.active_since ~= nil, "a different family's active is preserved")
   local snap = h.engine.snapshot({ travel_estimate = 0, show_never_done = false })
-  eq(snap.active.key, "market_courier", "panel shows the current job, not the orphan")
+  eq(#snap.active, 2, "both families' actives visible, the orphan is not")
+  eq(snap.active[1].key, "sausages", "longest-running first")
+  eq(snap.active[2].key, "market_courier", "the current market job, not the orphan")
+end)
+
+test("two families active concurrently both appear; completing one leaves the other", function()
+  local h = make_engine()
+  h.now = 1000; h.engine.start("sausages")
+  h.now = 1050; h.engine.start("market_gofer")
+  local snap = h.engine.snapshot({ travel_estimate = 0, show_never_done = false })
+  eq(#snap.active, 2, "both actives in the band")
+  eq(snap.active[1].key, "sausages", "sorted longest-running first")
+  eq(snap.active[2].key, "market_gofer")
+  h.now = 1240
+  h.engine.complete_active("market", { xp = 6400 })
+  snap = h.engine.snapshot({ travel_estimate = 0, show_never_done = false })
+  eq(#snap.active, 1, "the completed family's active is gone")
+  eq(snap.active[1].key, "sausages", "the other family is untouched")
 end)
 
 test("snapshot active band carries absolute 'since' plus elapsed", function()
@@ -171,9 +188,9 @@ test("snapshot active band carries absolute 'since' plus elapsed", function()
   h.engine.start("market_gofer")   -- active_since = now() = 1000
   h.now = 1075                       -- 75s later
   local snap = h.engine.snapshot({ travel_estimate = 0, show_never_done = false })
-  assert(snap.active, "active mission present")
-  eq(snap.active.since, 1000, "absolute start timestamp for client-side ticking")
-  eq(snap.active.elapsed, 75, "elapsed computed at snapshot time")
+  assert(snap.active and snap.active[1], "active mission present")
+  eq(snap.active[1].since, 1000, "absolute start timestamp for client-side ticking")
+  eq(snap.active[1].elapsed, 75, "elapsed computed at snapshot time")
 end)
 
 test("clear_active clears the most-recent active and returns its label", function()
@@ -185,6 +202,17 @@ test("clear_active clears the most-recent active and returns its label", functio
   local snap = h.engine.snapshot({ travel_estimate = 0, show_never_done = false })
   eq(snap.active, nil, "no active mission after clear")
   eq(h.engine.clear_active(), nil, "nil when nothing is active")
+end)
+
+test("clear_active with a key clears exactly that mission", function()
+  local h = make_engine()
+  h.now = 1000; h.engine.start("sausages")
+  h.now = 1050; h.engine.start("market_gofer")
+  eq(h.engine.clear_active("nonexistent"), nil, "unknown key clears nothing")
+  eq(h.engine.clear_active("sausages"), "Sam Slager sausages", "returns the cleared label")
+  local ms = h.data["mission_state/Wizard"]
+  eq(ms.sausages.active_since, nil, "targeted mission cleared")
+  assert(ms.market_gofer.active_since ~= nil, "the other active is untouched")
 end)
 
 test("mission_info returns effective XP and rate for a key, nil for unknown", function()

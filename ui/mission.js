@@ -9,6 +9,15 @@ const coolingEl      = document.getElementById("cooling");
 
 let lastSnap = { active: null, ready: [], cooling: [] };
 
+// `active` is a list (one entry per active mission — the game allows one per
+// job family, so several can run at once). Absent/null when nothing is active.
+// Tolerate the pre-list single-object shape from a stale snapshot.
+function activeList(snap) {
+  if (Array.isArray(snap.active)) return snap.active;
+  if (snap.active && snap.active.label) return [snap.active];
+  return [];
+}
+
 function fmtThousands(n) {
   if (typeof n !== "number") return "—";
   return Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
@@ -34,7 +43,7 @@ function esc(s) {
 }
 function nowSecs() { return Math.floor(Date.now() / 1000); }
 
-// Seconds the active mission has been running. Prefer the absolute `since`
+// Seconds an active mission has been running. Prefer the absolute `since`
 // timestamp so we can recompute it every second client-side; fall back to the
 // snapshot's precomputed elapsed if `since` is absent.
 function activeElapsed(active) {
@@ -46,32 +55,32 @@ function activeElapsed(active) {
 function render(snap) {
   lastSnap = snap || lastSnap;
 
-  // Active band
-  if (lastSnap.active) {
-    activeEl.hidden = false;
-    activeEl.innerHTML =
-      `<span class="label">${esc(lastSnap.active.label)}</span>` +
-      `<span class="elapsed">${fmtDuration(activeElapsed(lastSnap.active))}</span>`;
-  } else {
-    activeEl.hidden = true;
-    activeEl.textContent = "";
+  // Active band — one row per active mission, longest-running first.
+  const actives = activeList(lastSnap);
+  activeEl.innerHTML = "";
+  activeEl.hidden = actives.length === 0;
+  for (const a of actives) {
+    const div = document.createElement("div");
+    div.className = "active";
+    if (typeof a.since === "number") div.dataset.since = a.since;
+    div.innerHTML =
+      `<span class="label">${esc(a.label)}</span>` +
+      `<span class="elapsed">${fmtDuration(activeElapsed(a))}</span>`;
+    activeEl.appendChild(div);
   }
 
   // Ready — the whole section is hidden unless the user opts in (show_ready).
   readySectionEl.hidden = lastSnap.show_ready === false;
   readyEl.innerHTML = "";
   if (!lastSnap.ready || lastSnap.ready.length === 0) {
-    readyEl.innerHTML = `<li class="empty">Nothing ready</li>`;
+    readyEl.innerHTML = `<li class="empty">Nothing ready.</li>`;
   } else {
     for (const r of lastSnap.ready) {
       const li = document.createElement("li");
-      li.className = r.apply_cmd ? "row ready" : "row";
+      li.className = "row";
       li.innerHTML =
         `<span class="label">${esc(r.label)}</span>` +
         `<span class="meta"><span class="rate">${fmtThousands(r.rate)}</span> xp/hr</span>`;
-      if (r.apply_cmd) {
-        li.addEventListener("click", () => panel.post("apply", { cmd: r.apply_cmd }));
-      }
       readyEl.appendChild(li);
     }
   }
@@ -79,7 +88,7 @@ function render(snap) {
   // Cooling (rendered once; the ticker updates the countdown spans in place)
   coolingEl.innerHTML = "";
   if (!lastSnap.cooling || lastSnap.cooling.length === 0) {
-    coolingEl.innerHTML = `<li class="empty">None on cooldown</li>`;
+    coolingEl.innerHTML = `<li class="empty">None on cooldown.</li>`;
   } else {
     for (const c of lastSnap.cooling) {
       const li = document.createElement("li");
@@ -100,12 +109,14 @@ setInterval(() => {
     const readyAt = Number(li.dataset.readyAt);
     const rem = readyAt - t;
     const span = li.querySelector(".countdown");
-    if (span) span.textContent = rem <= 0 ? "ready" : fmtClock(rem);
+    if (span) span.textContent = rem <= 0 ? "Ready" : fmtClock(rem);
   }
-  // Tick the active-mission elapsed counter, too.
-  if (lastSnap.active) {
-    const span = activeEl.querySelector(".elapsed");
-    if (span) span.textContent = fmtDuration(activeElapsed(lastSnap.active));
+  // Tick each active mission's elapsed counter, too.
+  for (const div of activeEl.querySelectorAll(".active")) {
+    const since = Number(div.dataset.since);
+    if (!Number.isFinite(since)) continue;
+    const span = div.querySelector(".elapsed");
+    if (span) span.textContent = fmtDuration(t - since);
   }
 }, 1000);
 

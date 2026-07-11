@@ -44,7 +44,6 @@ test("definitions cover the 13 jobs with seeds", function()
   eq(by_label["Gofer"].seed_xp, 6400)
   eq(by_label["Gofer"].family, "market")
   eq(by_label["Expert Street Maintenance Technician"].seed_xp, 188000)
-  eq(by_label["Gofer"].apply_cmd, "apply for Gofer")
 end)
 
 test("applying then receiving a writ starts the latched job", function()

@@ -36,7 +36,7 @@ function M.definitions()
     defs[#defs + 1] = {
       key = "letter_" .. id:lower(), family = "letters", label = "DL" .. id .. " — " .. l[2],
       seed_xp = l[3], cooldown = 3600, cooldown_from = "complete",
-      variable_xp = l[4], apply_cmd = "offer to deliver DL" .. id,
+      variable_xp = l[4],
     }
   end
   return defs
