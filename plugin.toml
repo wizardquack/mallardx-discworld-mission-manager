@@ -19,7 +19,7 @@ notifications = true
 match = ["discworld.starturtle.net:*"]
 
 [gmcp]
-advertise = ["char.login", "char.info"]
+advertise = ["char.login 1", "char.info 1"]
 
 [panels.missions]
 title        = "Missions"
