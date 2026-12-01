@@ -36,12 +36,14 @@ local SNAP_TWO_ACTIVE = {
   ready = {}, cooling = {},
 }
 
-test("render_help documents the subcommands and the /mm alias", function()
-  local lines = commands.render_help()
-  assert(contains(lines, "/missions list"), "documents list")
-  assert(contains(lines, "/missions status"), "documents status")
-  assert(contains(lines, "/missions reset"), "documents reset")
-  assert(contains(lines, "/mm"), "documents the alias")
+test("help_spec documents the subcommands and the /mm alias", function()
+  local spec = commands.help_spec()
+  local rows = {}
+  for _, r in ipairs(spec.rows) do rows[#rows + 1] = r[1] end
+  assert(contains(rows, "missions list"), "documents list")
+  assert(contains(rows, "missions status"), "documents status")
+  assert(contains(rows, "missions reset"), "documents reset")
+  eq(spec.aliases[1], "mm", "documents the alias")
 end)
 
 test("list shows ready rate and cooling countdown", function()
@@ -114,6 +116,9 @@ test("registers /missions with a native /mm alias; bare and help show help", fun
   commands.install({
     command = function(name, fn, meta) handlers[name] = fn; metas[name] = meta end,
     note = function(t) h.notes[#h.notes+1] = t end,
+    help = function(spec)
+      for _, r in ipairs(spec.rows) do h.notes[#h.notes+1] = "/" .. r[1] end
+    end,
     snapshot = function() return SNAP end,
     clear_cooldowns = function() end,
     now = function() return 0 end, confirm_window = 10,

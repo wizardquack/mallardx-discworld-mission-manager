@@ -22,17 +22,24 @@ local function rjust(s, w)
   return pad > 0 and (string.rep(" ", pad) .. s) or s
 end
 
-function M.render_help()
+-- The /missions help page, as a spec for help.lua's shared renderer (kept
+-- pure so it unit-tests without the host).
+function M.help_spec()
   return {
-    "Discworld Mission Manager — commands (alias /mm):",
-    "  /missions              Show this help",
-    "  /missions help         Show this help",
-    "  /missions list         Every mission ranked by XP/hour (active + ready + on cooldown)",
-    "  /missions status       Your active missions and how long each has been running",
-    "  /missions cancel [job] Clear a stuck 'active' mission (name a job when several are active)",
-    "  /missions reset <job>  Clear one mission's cooldown (e.g. 'reset gofer')",
-    "  /missions reset        Clear ALL cooldowns (run twice within 10s to confirm)",
-    "<job> is any part of the label as shown in the list (case-insensitive), or an exact key.",
+    cmd = "missions", aliases = { "mm" },
+    summary = "Discworld mission cooldowns, XP, and rates",
+    rows = {
+      { "missions list",         "every mission ranked by XP/hour (active, ready, on cooldown)" },
+      { "missions status",       "your active missions and how long each has been running" },
+      { "missions cancel [job]", "clear a stuck 'active' mission (name a job when several are)" },
+      { "missions reset <job>",  "clear one mission's cooldown, e.g. reset gofer" },
+      { "missions reset",        "clear ALL cooldowns (run twice within 10s to confirm)" },
+      { "missions help",         "show this help" },
+    },
+    notes = {
+      { { "<job>", "arg" }, " is any part of the name as the list shows it, or an exact key" },
+    },
+    examples = { "missions list", "missions status" },
   }
 end
 
@@ -92,11 +99,13 @@ function M.install(api)
   local confirm_armed_at = nil
 
   local function emit(lines) for _, l in ipairs(lines) do note(l) end end
+  local prefix = api.prefix or function() return require("help").prefix() end
+  local show_help = api.help or function(spec) require("help").render(spec) end
 
   local function note_candidates(intro, cmd, rows)
     note(intro)
     for _, r in ipairs(rows) do
-      note("  /missions " .. cmd .. " " .. r.key .. "   (" .. r.label .. ")")
+      note("  " .. prefix() .. "missions " .. cmd .. " " .. r.key .. "   (" .. r.label .. ")")
     end
   end
 
@@ -106,7 +115,7 @@ function M.install(api)
   local function handle(m)
     local arg = ((m and m.args) or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if arg == "" or arg == "help" then
-      emit(M.render_help())
+      show_help(M.help_spec())
     elseif arg == "list" then
       emit(M.render_list(snapshot()))
     elseif arg == "status" then
@@ -147,7 +156,7 @@ function M.install(api)
         note("All cooldowns cleared.")
       else
         confirm_armed_at = t
-        note("Clear ALL cooldowns? Run '/missions reset' again within " .. confirm_window .. "s to confirm.")
+        note("Clear ALL cooldowns? Run '" .. prefix() .. "missions reset' again within " .. confirm_window .. "s to confirm.")
       end
     elseif arg:match("^reset%s+%S") then
       local token = arg:gsub("^reset%s+", "")
@@ -170,7 +179,7 @@ function M.install(api)
         note("No mission matches '" .. token .. "'.")
       end
     else
-      emit(M.render_help())
+      note("Unknown subcommand '" .. arg .. "' — try " .. prefix() .. "missions help.")
     end
   end
 
