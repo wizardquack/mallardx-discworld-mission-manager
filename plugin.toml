@@ -1,6 +1,6 @@
 id = "net.mallard.discworld-mission-manager"
 name = "Discworld Mission Manager"
-version = "0.1.1"
+version = "0.2.0"
 description = "Tracks Discworld jobs & missions — cooldowns, per-mission XP, and XP-per-hour ranking for the AM Job Market, Dead Letter Office, and Sam Slager sausages."
 language = "lua"
 entry = "src/main.lua"
